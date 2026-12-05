@@ -3,45 +3,38 @@ import type { QuizEvaluation } from './quizLogic';
 
 const TONE_COLORS: Record<VerdictTier['tone'], { main: string; soft: string }> = {
   pass: { main: '#236446', soft: 'rgba(35, 100, 70, 0.12)' },
-  conditional: { main: '#b07d2b', soft: 'rgba(176, 125, 43, 0.14)' },
+  conditional: { main: '#8d6016', soft: 'rgba(141, 96, 22, 0.14)' },
   fail: { main: '#9b2c2c', soft: 'rgba(155, 44, 44, 0.12)' },
 };
 
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width <= maxWidth) {
-      current = test;
-    } else {
-      if (current) {
-        lines.push(current);
-      }
-      current = word;
-    }
-  }
-  if (current) {
-    lines.push(current);
-  }
-  return lines;
-}
-
-export function downloadPermitPng(params: {
+export async function downloadPermitPng(params: {
   system: GameSystem;
   evaluation: QuizEvaluation;
   playerName?: string;
   tableName?: string;
-}): void {
-  const { system, evaluation, playerName, tableName } = params;
+  examLabel?: string;
+}): Promise<void> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Fall back cleanly if FontFaceSet readiness rejects
+    }
+  }
+
+  const { system, evaluation, playerName, tableName, examLabel } = params;
+  const trimmedPlayer = playerName?.trim() || '';
+  const hasPlayer = trimmedPlayer.length > 0;
+  const showTopics = evaluation.topicScores.length > 1;
+  const topicRows = showTopics ? Math.ceil(evaluation.topicScores.length / 2) : 0;
+  const extraRows = Math.max(0, topicRows - 2);
+
   const width = 1200;
-  const height = 675;
+  const height = showTopics
+    ? (hasPlayer ? 675 : 595) + extraRows * 72
+    : hasPlayer
+      ? 475
+      : 395;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -53,12 +46,15 @@ export function downloadPermitPng(params: {
   }
 
   const tonePalette = TONE_COLORS[evaluation.verdict.tone];
-  const displayPlayer = playerName?.trim() || 'Безымянный авантюрист';
   const dateText = new Date().toLocaleDateString('ru-RU', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   });
+  const headerTitle =
+    examLabel && examLabel !== 'Полный экзамен'
+      ? `${system.name} · ${examLabel}`
+      : system.name;
 
   // Parchment background
   ctx.fillStyle = '#f6f1e7';
@@ -77,96 +73,98 @@ export function downloadPermitPng(params: {
   ctx.lineWidth = 1.5;
   ctx.strokeRect(38, 38, width - 76, height - 76);
 
-  // Header
-  ctx.fillStyle = '#5c5347';
-  ctx.font = '700 16px "JetBrains Mono", monospace';
-  ctx.fillText('ГИЛЬДИЯ ВЕДУЩИХ  •  ДОПУСК К ИГРОВОМУ СТОЛУ', 64, 66);
-
+  // Header: system (+ optional topic) on left, date and optional table name on right
   ctx.fillStyle = '#1d1a16';
-  ctx.font = '700 28px "Playfair Display", Georgia, serif';
-  ctx.fillText(`Удостоверение: ${system.name} (${system.diceNotation})`, 64, 100);
+  ctx.font = '700 30px "Playfair Display", Georgia, serif';
+  ctx.fillText(headerTitle, 64, 82, 680);
 
-  // Metadata right side in header
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#5c5347';
-  ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText(`ДАТА: ${dateText}`, width - 64, 70);
+  ctx.fillStyle = '#5f5549';
+  ctx.font = '500 17px "JetBrains Mono", monospace';
   if (tableName?.trim()) {
-    ctx.fillText(`СТОЛ: ${tableName.trim().slice(0, 34)}`, width - 64, 98);
+    ctx.fillText(dateText, width - 64, 68, 360);
+    ctx.fillText(tableName.trim().slice(0, 34), width - 64, 96, 360);
+  } else {
+    ctx.fillText(dateText, width - 64, 80, 360);
   }
   ctx.textAlign = 'left';
 
-  // Player block
-  ctx.fillStyle = '#5c5347';
-  ctx.font = '600 15px "Inter", sans-serif';
-  ctx.fillText('ВЫДАНО ИГРОКУ', 64, 160);
-
-  ctx.fillStyle = '#1d1a16';
-  ctx.font = '700 38px "Playfair Display", Georgia, serif';
-  ctx.fillText(displayPlayer.slice(0, 36), 64, 206);
-
-  // Divider
-  ctx.strokeStyle = '#d6cbb8';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(64, 232);
-  ctx.lineTo(740, 232);
-  ctx.stroke();
-
-  // Score & verdict title
-  ctx.fillStyle = tonePalette.main;
-  ctx.font = '700 44px "JetBrains Mono", monospace';
-  ctx.fillText(`${evaluation.correctCount}/${evaluation.totalCount} (${evaluation.percent}%)`, 64, 294);
-
-  ctx.fillStyle = '#1d1a16';
-  ctx.font = '700 24px "Playfair Display", Georgia, serif';
-  ctx.fillText(evaluation.verdict.title, 64, 338);
-
-  // Verdict subtitle wrapped
-  ctx.fillStyle = '#474037';
-  ctx.font = '400 17px "Inter", sans-serif';
-  const subtitleLines = wrapText(ctx, evaluation.verdict.subtitle, 660).slice(0, 3);
-  subtitleLines.forEach((line, index) => {
-    ctx.fillText(line, 64, 372 + index * 25);
-  });
-
-  // Topic breakdown on bottom-left
-  ctx.fillStyle = '#5c5347';
-  ctx.font = '700 14px "JetBrains Mono", monospace';
-  ctx.fillText('РЕЗУЛЬТАТЫ ПО РАЗДЕЛАМ:', 64, 472);
-
-  const barStartX = 64;
-  const barWidth = 310;
-  evaluation.topicScores.slice(0, 4).forEach((topic, index) => {
-    const col = index % 2;
-    const row = Math.floor(index / 2);
-    const x = barStartX + col * 345;
-    const y = 502 + row * 58;
-
+  if (hasPlayer) {
+    // Player name
     ctx.fillStyle = '#1d1a16';
-    ctx.font = '600 15px "Inter", sans-serif';
-    ctx.fillText(`${topic.title}`, x, y);
+    ctx.font = '700 42px "Playfair Display", Georgia, serif';
+    ctx.fillText(trimmedPlayer.slice(0, 42), 64, 192, 660);
 
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#5c5347';
-    ctx.font = '700 14px "JetBrains Mono", monospace';
-    ctx.fillText(`${topic.correct}/${topic.total}`, x + barWidth, y);
-    ctx.textAlign = 'left';
+    // Divider
+    ctx.strokeStyle = '#d6cbb8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(64, 224);
+    ctx.lineTo(740, 224);
+    ctx.stroke();
+  }
 
-    ctx.fillStyle = '#e5dccb';
-    ctx.fillRect(x, y + 10, barWidth, 10);
+  const scoreY = hasPlayer ? 296 : 216;
+  const verdictY = hasPlayer ? 344 : 266;
+  const barsStartY = hasPlayer ? 438 : 360;
 
-    ctx.fillStyle = tonePalette.main;
-    ctx.fillRect(x, y + 10, Math.round((barWidth * topic.percent) / 100), 10);
-  });
+  // Score & short verdict title
+  ctx.fillStyle = tonePalette.main;
+  ctx.font = '700 50px "JetBrains Mono", monospace';
+  ctx.fillText(
+    `${evaluation.correctCount}/${evaluation.totalCount} (${evaluation.percent}%)`,
+    64,
+    scoreY,
+    660,
+  );
+
+  ctx.fillStyle = '#1d1a16';
+  ctx.font = '700 26px "Playfair Display", Georgia, serif';
+  ctx.fillText(evaluation.verdict.title, 64, verdictY, 660);
+
+  // Topic breakdown bars (when more than 1 topic was tested)
+  if (showTopics) {
+    const barStartX = 64;
+    const barWidth = 310;
+    evaluation.topicScores.forEach((topic, index) => {
+      const col = index % 2;
+      const row = Math.floor(index / 2);
+      const x = barStartX + col * 345;
+      const y = barsStartY + row * 72;
+      const topicPalette = TONE_COLORS[topic.tone];
+
+      ctx.fillStyle = '#1d1a16';
+      ctx.font = '600 16px "Inter", sans-serif';
+      ctx.fillText(topic.title, x, y, barWidth - 54);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#5f5549';
+      ctx.font = '700 15px "JetBrains Mono", monospace';
+      ctx.fillText(`${topic.correct}/${topic.total}`, x + barWidth, y, 50);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#e5dccb';
+      ctx.fillRect(x, y + 12, barWidth, 12);
+
+      ctx.fillStyle = topicPalette.main;
+      ctx.fillRect(x, y + 12, Math.round((barWidth * topic.percent) / 100), 12);
+    });
+  }
 
   // Angled rubber stamp on the right
+  const stampCenterY = showTopics
+    ? hasPlayer
+      ? 315
+      : 270
+    : hasPlayer
+      ? 275
+      : 238;
   ctx.save();
-  ctx.translate(955, 295);
+  ctx.translate(955, stampCenterY);
   ctx.rotate(-0.14);
 
-  const stampWidth = 310;
-  const stampHeight = 112;
+  const stampWidth = 320;
+  const stampHeight = 104;
   ctx.fillStyle = tonePalette.soft;
   ctx.fillRect(-stampWidth / 2, -stampHeight / 2, stampWidth, stampHeight);
 
@@ -184,18 +182,10 @@ export function downloadPermitPng(params: {
 
   ctx.fillStyle = tonePalette.main;
   ctx.textAlign = 'center';
-  ctx.font = '700 24px "JetBrains Mono", monospace';
-  ctx.fillText(evaluation.verdict.stamp, 0, -2);
-
-  ctx.font = '600 13px "JetBrains Mono", monospace';
-  ctx.fillText(`${system.name.toUpperCase()} • ${dateText}`, 0, 28);
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 26px "JetBrains Mono", monospace';
+  ctx.fillText(evaluation.verdict.stamp, 0, 1, stampWidth - 32);
   ctx.restore();
-
-  // Footer license note
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#73685a';
-  ctx.font = '400 12px "Inter", sans-serif';
-  ctx.fillText(system.licenseNotice, 64, height - 48);
 
   const link = document.createElement('a');
   link.download = `permit-${system.id}.png`;

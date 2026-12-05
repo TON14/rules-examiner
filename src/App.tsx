@@ -1,139 +1,214 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { GameScreen } from './components/GameScreen';
 import { QuizScreen } from './components/QuizScreen';
 import { ResultScreen } from './components/ResultScreen';
 import { StartScreen } from './components/StartScreen';
 import { GAME_SYSTEMS, getSystemById } from './data/systems';
-import type { Question, QuizAnswerRecord } from './types/quiz';
+import type { GameSystem, Question, QuizAnswerRecord } from './types/quiz';
 import { selectQuestions } from './utils/quizLogic';
+import { type AppRoute, navigateTo, parseRoute } from './utils/router';
 import { parseExamUrl } from './utils/urlConfig';
 
-type ScreenState = 'start' | 'quiz' | 'result';
+interface ExamSession {
+  runId: number;
+  system: GameSystem;
+  questions: Question[];
+  label: string;
+  showTopicPill: boolean;
+  answers: QuizAnswerRecord[];
+  isFinished: boolean;
+}
 
-function getValidTopicIds(systemId: string, requestedTopics?: string[]): string[] {
-  const system = getSystemById(systemId);
-  const available = system.topics.map((t) => t.id);
-  if (!requestedTopics || requestedTopics.length === 0) {
-    return available;
+function createExamSession(
+  route: Extract<AppRoute, { view: 'exam' }>,
+  runId: number,
+): ExamSession {
+  const system = getSystemById(route.systemId);
+  if (route.mode === 'topic' && route.topicId) {
+    const topic = system.topics.find((t) => t.id === route.topicId);
+    return {
+      runId,
+      system,
+      questions: selectQuestions(system, [route.topicId], true),
+      label: topic?.title ?? route.topicId,
+      showTopicPill: false,
+      answers: [],
+      isFinished: false,
+    };
   }
-  const allowed = new Set(available);
-  const filtered = requestedTopics.filter((id) => allowed.has(id));
-  return filtered.length > 0 ? filtered : available;
+  return {
+    runId,
+    system,
+    questions: selectQuestions(
+      system,
+      system.topics.map((t) => t.id),
+      true,
+    ),
+    label: 'Полный экзамен',
+    showTopicPill: true,
+    answers: [],
+    isFinished: false,
+  };
 }
 
 export function App() {
   const [initialUrl] = useState(() => parseExamUrl(window.location.search));
-  const [selectedSystemId, setSelectedSystemId] = useState(() =>
-    getSystemById(initialUrl.systemId).id,
-  );
-  const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>(() =>
-    getValidTopicIds(getSystemById(initialUrl.systemId).id, initialUrl.topicIds),
+  const [route, setRoute] = useState<AppRoute>(() =>
+    parseRoute(window.location.hash, window.location.search),
   );
   const [playerName, setPlayerName] = useState('');
-  const [tableName, setTableName] = useState(initialUrl.tableName ?? '');
-  const [shuffleQuestions, setShuffleQuestions] = useState(false);
+  const [tableName] = useState(initialUrl.tableName ?? '');
+  const [examSession, setExamSession] = useState<ExamSession | null>(() => {
+    const initialRoute = parseRoute(window.location.hash, window.location.search);
+    return initialRoute.view === 'exam' ? createExamSession(initialRoute, 1) : null;
+  });
 
-  const [screen, setScreen] = useState<ScreenState>('start');
-  const [activeQuestions, setActiveQuestions] = useState<Question[]>([]);
-  const [answers, setAnswers] = useState<QuizAnswerRecord[]>([]);
+  useEffect(() => {
+    const handleHashChange = () => {
+      const nextRoute = parseRoute(window.location.hash, window.location.search);
+      setRoute(nextRoute);
+      if (nextRoute.view === 'exam') {
+        setExamSession((prev) => createExamSession(nextRoute, (prev?.runId ?? 0) + 1));
+      } else {
+        setExamSession(null);
+      }
+    };
 
-  const selectedSystem = getSystemById(selectedSystemId);
-
-  const handleSelectSystem = useCallback((systemId: string) => {
-    const nextSystem = getSystemById(systemId);
-    setSelectedSystemId(nextSystem.id);
-    setSelectedTopicIds(nextSystem.topics.map((t) => t.id));
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
-
-  const handleToggleTopic = useCallback((topicId: string) => {
-    setSelectedTopicIds((prev) =>
-      prev.includes(topicId)
-        ? prev.filter((id) => id !== topicId)
-        : [...prev, topicId],
-    );
-  }, []);
-
-  const handleStartExam = useCallback(() => {
-    const chosen = selectQuestions(
-      selectedSystem,
-      selectedTopicIds,
-      shuffleQuestions,
-    );
-    if (chosen.length === 0) {
-      return;
-    }
-    setActiveQuestions(chosen);
-    setAnswers([]);
-    setScreen('quiz');
-  }, [selectedSystem, selectedTopicIds, shuffleQuestions]);
 
   const handleCompleteQuiz = useCallback((completedAnswers: QuizAnswerRecord[]) => {
-    setAnswers(completedAnswers);
-    setScreen('result');
+    setExamSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            answers: completedAnswers,
+            isFinished: true,
+          }
+        : null,
+    );
   }, []);
+
+  const handleRetry = useCallback(() => {
+    if (route.view !== 'exam') {
+      return;
+    }
+    setExamSession((prev) => createExamSession(route, (prev?.runId ?? 0) + 1));
+  }, [route]);
+
+  const currentSystem =
+    route.view === 'start' ? null : getSystemById(route.systemId);
 
   return (
     <div className="app-shell">
       <header className="masthead">
-        <h1 className="masthead-title">Допуск к столу · Экзамен по НРИ</h1>
-        <span className="masthead-badge">MVP · Static</span>
+        {route.view === 'start' ? (
+          <h1 className="masthead-title">Допуск к столу</h1>
+        ) : (
+          <button
+            type="button"
+            className="masthead-link"
+            onClick={() => navigateTo({ view: 'start' })}
+          >
+            Допуск к столу
+          </button>
+        )}
       </header>
 
       <main className="main-content">
-        {screen === 'start' && (
+        {route.view !== 'start' && currentSystem && (
+          <nav className="breadcrumbs" aria-label="Навигация">
+            <button
+              type="button"
+              className="breadcrumb-link"
+              onClick={() => navigateTo({ view: 'start' })}
+            >
+              Все игры
+            </button>
+            <span className="breadcrumb-sep" aria-hidden="true">
+              /
+            </span>
+
+            {route.view === 'game' ? (
+              <span className="breadcrumb-current" aria-current="page">
+                {currentSystem.name}
+              </span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="breadcrumb-link"
+                  onClick={() =>
+                    navigateTo({ view: 'game', systemId: currentSystem.id })
+                  }
+                >
+                  {currentSystem.name}
+                </button>
+                <span className="breadcrumb-sep" aria-hidden="true">
+                  /
+                </span>
+                <span className="breadcrumb-current" aria-current="page">
+                  {examSession?.label ?? 'Экзамен'}
+                </span>
+              </>
+            )}
+          </nav>
+        )}
+
+        {route.view === 'start' && (
           <StartScreen
             systems={GAME_SYSTEMS}
-            selectedSystem={selectedSystem}
-            selectedTopicIds={selectedTopicIds}
-            playerName={playerName}
-            tableName={tableName}
-            shuffleQuestions={shuffleQuestions}
-            isFromGmLink={initialUrl.isFromGmLink}
-            onSelectSystem={handleSelectSystem}
-            onToggleTopic={handleToggleTopic}
-            onPlayerNameChange={setPlayerName}
-            onTableNameChange={setTableName}
-            onToggleShuffle={setShuffleQuestions}
-            onStartExam={handleStartExam}
+            onSelectSystem={(systemId) =>
+              navigateTo({ view: 'game', systemId })
+            }
           />
         )}
 
-        {screen === 'quiz' && (
+        {route.view === 'game' && currentSystem && (
+          <GameScreen
+            system={currentSystem}
+            onStartFullExam={() =>
+              navigateTo({
+                view: 'exam',
+                systemId: currentSystem.id,
+                mode: 'full',
+              })
+            }
+            onStartTopic={(topicId) =>
+              navigateTo({
+                view: 'exam',
+                systemId: currentSystem.id,
+                mode: 'topic',
+                topicId,
+              })
+            }
+          />
+        )}
+
+        {route.view === 'exam' && examSession && !examSession.isFinished && (
           <QuizScreen
-            system={selectedSystem}
-            questions={activeQuestions}
+            key={examSession.runId}
+            system={examSession.system}
+            questions={examSession.questions}
+            showTopicPill={examSession.showTopicPill}
             onComplete={handleCompleteQuiz}
-            onAbort={() => setScreen('start')}
           />
         )}
 
-        {screen === 'result' && (
+        {route.view === 'exam' && examSession && examSession.isFinished && (
           <ResultScreen
-            system={selectedSystem}
-            questions={activeQuestions}
-            answers={answers}
+            system={examSession.system}
+            questions={examSession.questions}
+            answers={examSession.answers}
             playerName={playerName}
             tableName={tableName}
-            onRetry={handleStartExam}
-            onBackToStart={() => setScreen('start')}
+            examLabel={examSession.label}
+            onPlayerNameChange={setPlayerName}
+            onRetry={handleRetry}
           />
         )}
       </main>
-
-      <footer className="app-footer">
-        <span>{selectedSystem.licenseNotice}</span>
-        {selectedSystem.rulesUrl && (
-          <span>
-            Правила системы:{' '}
-            <a
-              href={selectedSystem.rulesUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {selectedSystem.rulesLinkLabel ?? selectedSystem.rulesUrl}
-            </a>
-          </span>
-        )}
-      </footer>
     </div>
   );
 }

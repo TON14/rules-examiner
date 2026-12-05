@@ -11,6 +11,7 @@ export interface TopicScore {
   correct: number;
   total: number;
   percent: number;
+  tone: VerdictTier['tone'];
 }
 
 export interface QuizEvaluation {
@@ -19,6 +20,21 @@ export interface QuizEvaluation {
   percent: number;
   verdict: VerdictTier;
   topicScores: TopicScore[];
+}
+
+export function formatRussianQuestions(count: number): string {
+  const abs = Math.abs(count) % 100;
+  const lastDigit = abs % 10;
+  if (abs > 10 && abs < 20) {
+    return `${count} вопросов`;
+  }
+  if (lastDigit === 1) {
+    return `${count} вопрос`;
+  }
+  if (lastDigit >= 2 && lastDigit <= 4) {
+    return `${count} вопроса`;
+  }
+  return `${count} вопросов`;
 }
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -80,12 +96,15 @@ export function evaluateQuiz(
     .filter((topic) => byTopic.has(topic.id))
     .map((topic) => {
       const stats = byTopic.get(topic.id)!;
+      const topicPercent =
+        stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0;
       return {
         topicId: topic.id,
         title: topic.title,
         correct: stats.correct,
         total: stats.total,
-        percent: stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0,
+        percent: topicPercent,
+        tone: resolveVerdict(system, topicPercent).tone,
       };
     });
 
@@ -96,34 +115,4 @@ export function evaluateQuiz(
     verdict,
     topicScores,
   };
-}
-
-export function buildTextReport(params: {
-  system: GameSystem;
-  evaluation: QuizEvaluation;
-  playerName?: string;
-  tableName?: string;
-}): string {
-  const { system, evaluation, playerName, tableName } = params;
-  const player = playerName?.trim() || 'Безымянный авантюрист';
-  const lines: string[] = [
-    `📜 Экзамен по правилам: ${system.name}`,
-    `Игрок: ${player}`,
-  ];
-
-  if (tableName?.trim()) {
-    lines.push(`Стол / кампания: ${tableName.trim()}`);
-  }
-
-  lines.push(
-    `Результат: ${evaluation.correctCount}/${evaluation.totalCount} (${evaluation.percent}%)`,
-    `Вердикт: [${evaluation.verdict.stamp}] — ${evaluation.verdict.title}`,
-    '',
-    'По разделам:',
-    ...evaluation.topicScores.map(
-      (t) => `• ${t.title}: ${t.correct}/${t.total} (${t.percent}%)`,
-    ),
-  );
-
-  return lines.join('\n');
 }

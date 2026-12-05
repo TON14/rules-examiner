@@ -5,17 +5,19 @@
   --bg-inset: #f2eadc;
 
   --ink-primary: #1d1a16;
+  --ink-hover: #332d26;
   --ink-secondary: #4c443a;
-  --ink-muted: #6f6457;
+  --ink-muted: #5f5549;
 
   --border-strong: #2c261f;
   --border-soft: #d6cbb8;
 
   --accent-crimson: #9b2c2c;
+  --crimson-hover: #741e1e;
   --accent-crimson-soft: #f9e6e6;
   --accent-emerald: #236446;
   --accent-emerald-soft: #e3f2ea;
-  --accent-gold: #b07d2b;
+  --accent-gold: #8d6016;
   --accent-gold-soft: #fbf1dc;
 
   --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;

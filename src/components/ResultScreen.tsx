@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { GameSystem, Question, QuizAnswerRecord } from '../types/quiz';
 import { downloadPermitPng } from '../utils/certificate';
-import { buildTextReport, evaluateQuiz } from '../utils/quizLogic';
+import { evaluateQuiz } from '../utils/quizLogic';
 
 interface ResultScreenProps {
   system: GameSystem;
@@ -9,8 +9,9 @@ interface ResultScreenProps {
   answers: QuizAnswerRecord[];
   playerName: string;
   tableName: string;
+  examLabel?: string;
+  onPlayerNameChange: (value: string) => void;
   onRetry: () => void;
-  onBackToStart: () => void;
 }
 
 export function ResultScreen({
@@ -19,15 +20,18 @@ export function ResultScreen({
   answers,
   playerName,
   tableName,
+  examLabel,
+  onPlayerNameChange,
   onRetry,
-  onBackToStart,
 }: ResultScreenProps) {
-  const [copiedReport, setCopiedReport] = useState(false);
-  const [showMistakes, setShowMistakes] = useState(true);
-
   const evaluation = useMemo(
     () => evaluateQuiz(system, questions, answers),
     [system, questions, answers],
+  );
+
+  const [pngSaved, setPngSaved] = useState(false);
+  const [showMistakes, setShowMistakes] = useState(
+    () => evaluation.verdict.tone === 'fail',
   );
 
   const mistakes = useMemo(() => {
@@ -57,140 +61,142 @@ export function ResultScreen({
     [],
   );
 
-  const handleDownloadPng = () => {
-    downloadPermitPng({
+  const handleDownloadPng = async () => {
+    await downloadPermitPng({
       system,
       evaluation,
       playerName,
       tableName,
+      examLabel,
     });
+    setPngSaved(true);
+    window.setTimeout(() => setPngSaved(false), 2200);
   };
 
-  const handleCopyReport = async () => {
-    const text = buildTextReport({
-      system,
-      evaluation,
-      playerName,
-      tableName,
-    });
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedReport(true);
-      window.setTimeout(() => setCopiedReport(false), 2200);
-    } catch {
-      setCopiedReport(false);
-    }
-  };
-
-  const displayPlayer = playerName.trim() || 'Безымянный авантюрист';
+  const isFail = evaluation.verdict.tone === 'fail';
+  const scopeTitle =
+    examLabel && examLabel !== 'Полный экзамен'
+      ? `${system.name} · ${examLabel}`
+      : system.name;
 
   return (
-    <section className="exam-card" aria-label="Результаты экзамена">
+    <section className="result-view" aria-label="Результаты экзамена">
       <div className="permit-card">
-        <div className="permit-header">
-          <div>
-            <p className="section-label">
-              Удостоверение допуска · {system.name} ({system.diceNotation})
-            </p>
-            <h2 className="permit-player">{displayPlayer}</h2>
-            <div className="permit-meta">
-              Дата: {dateText}
-              {tableName.trim() ? ` · Стол: ${tableName.trim()}` : ''}
-            </div>
-          </div>
-
-          <div className={`stamp-box ${evaluation.verdict.tone}`}>
-            {evaluation.verdict.stamp}
-          </div>
-        </div>
-
-        <div className="score-row">
-          <span className="score-big">
-            {evaluation.correctCount}/{evaluation.totalCount} ({evaluation.percent}%)
+        <div className="permit-top-band">
+          <span className="permit-system">{scopeTitle}</span>
+          <span className="permit-date">
+            {dateText}
+            {tableName.trim() ? ` · ${tableName.trim()}` : ''}
           </span>
-          <h3 className="verdict-title">{evaluation.verdict.title}</h3>
         </div>
 
-        <p className="verdict-subtitle">{evaluation.verdict.subtitle}</p>
+        <div className="permit-inner">
+          <input
+            id="result-player-name"
+            className="permit-player-input"
+            type="text"
+            aria-label="Имя для удостоверения"
+            placeholder="Впишите имя (необязательно)"
+            value={playerName}
+            onChange={(e) => onPlayerNameChange(e.target.value)}
+            maxLength={48}
+          />
 
-        <div className="topic-bars">
-          {evaluation.topicScores.map((topic) => (
-            <div key={topic.topicId}>
-              <div className="topic-bar-head">
-                <span>{topic.title}</span>
-                <span>
-                  {topic.correct}/{topic.total}
-                </span>
-              </div>
-              <div className="topic-bar-track">
-                <div
-                  className={`topic-bar-fill ${evaluation.verdict.tone}`}
-                  style={{ width: `${topic.percent}%` }}
-                />
-              </div>
+          <div className="permit-main-row">
+            <div className="score-row">
+              <span className={`score-big ${evaluation.verdict.tone}`}>
+                {evaluation.correctCount}/{evaluation.totalCount} ({evaluation.percent}%)
+              </span>
+              <h2 className="verdict-title">{evaluation.verdict.title}</h2>
             </div>
-          ))}
+
+            <div className={`stamp-box ${evaluation.verdict.tone}`}>
+              {evaluation.verdict.stamp}
+            </div>
+          </div>
+
+          {evaluation.topicScores.length > 1 && (
+            <div className="topic-bars">
+              {evaluation.topicScores.map((topic) => (
+                <div key={topic.topicId}>
+                  <div className="topic-bar-head">
+                    <span>{topic.title}</span>
+                    <span>
+                      {topic.correct}/{topic.total}
+                    </span>
+                  </div>
+                  <div className="topic-bar-track">
+                    <div
+                      className={`topic-bar-fill ${topic.tone}`}
+                      style={{ width: `${topic.percent}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="actions-row">
-        <button type="button" className="btn btn-primary" onClick={handleDownloadPng}>
-          Скачать удостоверение (PNG)
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={handleCopyReport}>
-          {copiedReport ? '✓ Отчёт скопирован' : 'Скопировать отчёт для чата'}
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onRetry}>
-          Пройти заново
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={onBackToStart}>
-          К настройкам
-        </button>
-      </div>
-
-      {mistakes.length === 0 ? (
-        <div className="perfect-banner">
-          Безупречный результат — ни одной ошибки! Мастер может спокойно начинать сессию без
-          вводных лекций.
-        </div>
-      ) : (
-        <div className="mistakes-section">
-          <div className="actions-row" style={{ justifyContent: 'space-between' }}>
+      <div className="actions-row result-actions-row">
+        {isFail ? (
+          <>
+            <button type="button" className="btn btn-primary" onClick={onRetry}>
+              Пройти ещё раз
+            </button>
             <button
               type="button"
-              className="gm-panel-summary"
-              aria-expanded={showMistakes}
-              onClick={() => setShowMistakes((prev) => !prev)}
+              className="btn btn-ghost"
+              onClick={handleDownloadPng}
             >
-              <span>{showMistakes ? '▾' : '▸'}</span>
-              <span>Разбор ошибок ({mistakes.length})</span>
+              {pngSaved ? '✓ PNG сохранён' : 'Скачать PNG'}
             </button>
-            {system.rulesUrl && (
-              <a
-                href={system.rulesUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ fontSize: '0.9rem' }}
-              >
-                Открыть бесплатные правила ↗
-              </a>
-            )}
-          </div>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleDownloadPng}
+            >
+              {pngSaved ? '✓ PNG сохранён' : 'Скачать PNG'}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={onRetry}>
+              Пройти ещё раз
+            </button>
+          </>
+        )}
+      </div>
+
+      {mistakes.length > 0 && (
+        <div className="mistakes-section">
+          <button
+            type="button"
+            className="mistakes-toggle-btn"
+            aria-expanded={showMistakes}
+            onClick={() => setShowMistakes((prev) => !prev)}
+          >
+            <span>{showMistakes ? '▾' : '▸'}</span>
+            <span>Разбор ошибок ({mistakes.length})</span>
+          </button>
 
           {showMistakes && (
             <div className="mistake-list">
               {mistakes.map(({ question, chosenText, correctText }) => (
                 <article key={question.id} className="mistake-item">
+                  <p className="mistake-scenario">{question.scenario}</p>
                   <p className="mistake-question">{question.question}</p>
-                  <p className="mistake-answers">
-                    <span className="mistake-wrong">Ваш ответ: {chosenText}</span>
-                    <br />
-                    <span className="mistake-right">Правильно: {correctText}</span>
-                  </p>
-                  <p className="explanation-text" style={{ marginBottom: 6 }}>
-                    {question.explanation}
-                  </p>
-                  <span className="rule-ref">{question.ruleRef}</span>
+                  <div className="mistake-answers">
+                    <p className="mistake-answer-row mistake-wrong">
+                      <span aria-hidden="true">✕</span>
+                      <span>{chosenText}</span>
+                    </p>
+                    <p className="mistake-answer-row mistake-right">
+                      <span aria-hidden="true">✓</span>
+                      <span>{correctText}</span>
+                    </p>
+                  </div>
+                  <p className="mistake-explanation">{question.explanation}</p>
                 </article>
               ))}
             </div>

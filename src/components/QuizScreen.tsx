@@ -1,42 +1,68 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameSystem, Question, QuizAnswerRecord } from '../types/quiz';
 
 interface QuizScreenProps {
   system: GameSystem;
   questions: Question[];
+  showTopicPill?: boolean;
   onComplete: (answers: QuizAnswerRecord[]) => void;
-  onAbort: () => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
+const LETTER_TO_INDEX: Record<string, number> = {
+  a: 0,
+  b: 1,
+  c: 2,
+  d: 3,
+};
 
 export function QuizScreen({
   system,
   questions,
+  showTopicPill = true,
   onComplete,
-  onAbort,
 }: QuizScreenProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [answers, setAnswers] = useState<QuizAnswerRecord[]>([]);
 
+  const cardRef = useRef<HTMLElement | null>(null);
+  const nextBtnRef = useRef<HTMLButtonElement | null>(null);
+
   const currentQuestion = questions[currentIndex];
   const topicTitle = useMemo(() => {
+    if (!currentQuestion) {
+      return '';
+    }
     return (
       system.topics.find((t) => t.id === currentQuestion.topicId)?.title ??
       currentQuestion.topicId
     );
-  }, [system.topics, currentQuestion.topicId]);
+  }, [system.topics, currentQuestion]);
+
+  useEffect(() => {
+    if (currentIndex > 0) {
+      cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [currentIndex]);
 
   const isAnswered = selectedOption !== null;
   const isLastQuestion = currentIndex === questions.length - 1;
-  const progressPercent = Math.round(
-    ((currentIndex + (isAnswered ? 1 : 0)) / questions.length) * 100,
-  );
+
+  useEffect(() => {
+    if (!isAnswered) {
+      return;
+    }
+    nextBtnRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+    });
+    nextBtnRef.current?.focus({ preventScroll: true });
+  }, [isAnswered]);
 
   const handleSelectOption = useCallback(
     (optionIndex: number) => {
-      if (selectedOption !== null) {
+      if (selectedOption !== null || !currentQuestion) {
         return;
       }
       setSelectedOption(optionIndex);
@@ -49,7 +75,7 @@ export function QuizScreen({
         },
       ]);
     },
-    [selectedOption, currentQuestion.id, currentQuestion.correctIndex],
+    [selectedOption, currentQuestion],
   );
 
   const handleNext = useCallback(() => {
@@ -66,23 +92,34 @@ export function QuizScreen({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!currentQuestion) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable)
+        target?.closest('button, a, input, textarea, select') ||
+        target?.isContentEditable
       ) {
         return;
       }
 
-      if (selectedOption === null && ['1', '2', '3', '4'].includes(event.key)) {
-        const index = Number(event.key) - 1;
-        if (index >= 0 && index < currentQuestion.options.length) {
+      const keyLower = event.key.toLowerCase();
+      if (selectedOption === null) {
+        let index: number | undefined;
+        if (['1', '2', '3', '4'].includes(keyLower)) {
+          index = Number(keyLower) - 1;
+        } else if (keyLower in LETTER_TO_INDEX) {
+          index = LETTER_TO_INDEX[keyLower];
+        }
+        if (
+          index !== undefined &&
+          index >= 0 &&
+          index < currentQuestion.options.length
+        ) {
           event.preventDefault();
           handleSelectOption(index);
         }
-      } else if (selectedOption !== null && event.key === 'Enter') {
+      } else if (event.key === 'Enter') {
         event.preventDefault();
         handleNext();
       }
@@ -90,23 +127,31 @@ export function QuizScreen({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedOption, currentQuestion.options.length, handleSelectOption, handleNext]);
+  }, [selectedOption, currentQuestion, handleSelectOption, handleNext]);
+
+  if (!currentQuestion) {
+    return null;
+  }
+
+  const progressPercent = Math.max(
+    4,
+    Math.round(
+      ((currentIndex + (isAnswered ? 1 : 0.35)) / questions.length) * 100,
+    ),
+  );
 
   const isCorrect =
     selectedOption !== null && selectedOption === currentQuestion.correctIndex;
 
   return (
-    <section className="exam-card" aria-label="Прохождение экзамена">
+    <section ref={cardRef} className="exam-card" aria-label="Прохождение экзамена">
       <div className="quiz-topbar">
         <div className="quiz-meta">
           <span className="quiz-counter">
-            Вопрос {currentIndex + 1} из {questions.length}
+            {currentIndex + 1} / {questions.length}
           </span>
-          <span className="topic-pill">{topicTitle}</span>
+          {showTopicPill && <span className="topic-pill">{topicTitle}</span>}
         </div>
-        <button type="button" className="btn btn-ghost" onClick={onAbort}>
-          Прервать
-        </button>
       </div>
 
       <div
@@ -126,11 +171,14 @@ export function QuizScreen({
       <div className="options-list">
         {currentQuestion.options.map((optionText, index) => {
           let className = 'option-btn';
+          let statusMark: string | null = null;
           if (isAnswered) {
             if (index === currentQuestion.correctIndex) {
               className += ' correct';
+              statusMark = '✓';
             } else if (index === selectedOption) {
               className += ' incorrect';
+              statusMark = '✕';
             } else {
               className += ' dimmed';
             }
@@ -145,31 +193,41 @@ export function QuizScreen({
               onClick={() => handleSelectOption(index)}
             >
               <span className="option-letter">{OPTION_LETTERS[index]}</span>
-              <span>{optionText}</span>
+              <span className="option-text">{optionText}</span>
+              {statusMark && (
+                <span className="option-status-icon" aria-hidden="true">
+                  {statusMark}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
       {isAnswered && (
-        <div
-          className={`explanation-box ${isCorrect ? 'is-correct' : 'is-wrong'}`}
-          role="status"
-        >
-          <p className="explanation-status">
-            <span>{isCorrect ? '✓ Верно!' : '✕ Ошибка'}</span>
-            <span className="rule-ref">{currentQuestion.ruleRef}</span>
-          </p>
-          <p className="explanation-text">{currentQuestion.explanation}</p>
-          <button type="button" className="btn btn-primary" onClick={handleNext}>
-            {isLastQuestion ? 'Получить вердикт →' : 'Следующий вопрос →'}
-          </button>
-        </div>
-      )}
+        <>
+          <div className="quiz-next-row">
+            <button
+              ref={nextBtnRef}
+              type="button"
+              className="btn btn-primary"
+              onClick={handleNext}
+            >
+              {isLastQuestion ? 'Результат →' : 'Дальше →'}
+            </button>
+          </div>
 
-      <p className="kbd-hint">
-        Подсказка: клавиши 1–4 для выбора ответа, Enter — для перехода дальше.
-      </p>
+          <div
+            className={`explanation-box ${isCorrect ? 'is-correct' : 'is-wrong'}`}
+            role="status"
+          >
+            <p className="explanation-status">
+              <span>{isCorrect ? '✓ Верно' : '✕ Ошибка'}</span>
+            </p>
+            <p className="explanation-text">{currentQuestion.explanation}</p>
+          </div>
+        </>
+      )}
     </section>
   );
 }

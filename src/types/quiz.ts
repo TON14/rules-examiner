@@ -31,6 +31,7 @@ export interface GameSystem {
   edition: string;
   diceNotation: string;
   licenseNotice: string;
+  coverImage?: string;
   rulesUrl?: string;
   rulesLinkLabel?: string;
   topics: TopicMeta[];
