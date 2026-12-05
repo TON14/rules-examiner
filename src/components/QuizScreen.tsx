@@ -6,6 +6,7 @@ interface QuizScreenProps {
   questions: Question[];
   showTopicPill?: boolean;
   onComplete: (answers: QuizAnswerRecord[]) => void;
+  onEmptyBack?: () => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
@@ -21,12 +22,13 @@ export function QuizScreen({
   questions,
   showTopicPill = true,
   onComplete,
+  onEmptyBack,
 }: QuizScreenProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [answers, setAnswers] = useState<QuizAnswerRecord[]>([]);
 
-  const cardRef = useRef<HTMLElement | null>(null);
+  const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const nextBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const currentQuestion = questions[currentIndex];
@@ -42,7 +44,8 @@ export function QuizScreen({
 
   useEffect(() => {
     if (currentIndex > 0) {
-      cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      questionHeadingRef.current?.focus({ preventScroll: true });
     }
   }, [currentIndex]);
 
@@ -97,7 +100,7 @@ export function QuizScreen({
       }
       const target = event.target as HTMLElement | null;
       if (
-        target?.closest('button, a, input, textarea, select') ||
+        target?.closest('input, textarea, select') ||
         target?.isContentEditable
       ) {
         return;
@@ -120,6 +123,9 @@ export function QuizScreen({
           handleSelectOption(index);
         }
       } else if (event.key === 'Enter') {
+        if (target?.closest('button, a')) {
+          return;
+        }
         event.preventDefault();
         handleNext();
       }
@@ -130,7 +136,16 @@ export function QuizScreen({
   }, [selectedOption, currentQuestion, handleSelectOption, handleNext]);
 
   if (!currentQuestion) {
-    return null;
+    return (
+      <section className="exam-card" aria-label="Нет вопросов">
+        <p className="empty-quiz-text">В выбранном разделе пока нет вопросов.</p>
+        {onEmptyBack && (
+          <button type="button" className="btn btn-secondary" onClick={onEmptyBack}>
+            ← К темам
+          </button>
+        )}
+      </section>
+    );
   }
 
   const progressPercent = Math.max(
@@ -144,65 +159,81 @@ export function QuizScreen({
     selectedOption !== null && selectedOption === currentQuestion.correctIndex;
 
   return (
-    <section ref={cardRef} className="exam-card" aria-label="Прохождение экзамена">
-      <div className="quiz-topbar">
+    <div className="quiz-view">
+      <div className="sr-only" aria-live="polite">
+        {isAnswered
+          ? `${isCorrect ? 'Верно.' : 'Ошибка.'} ${currentQuestion.explanation}`
+          : ''}
+      </div>
+
+      <section className="exam-card" aria-label="Прохождение экзамена">
         <div className="quiz-meta">
           <span className="quiz-counter">
             {currentIndex + 1} / {questions.length}
           </span>
           {showTopicPill && <span className="topic-pill">{topicTitle}</span>}
         </div>
-      </div>
 
-      <div
-        className="progress-track"
-        role="progressbar"
-        aria-valuenow={progressPercent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
-      </div>
+        <div
+          className="progress-track"
+          role="progressbar"
+          aria-label="Прогресс экзамена"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuetext={`${currentIndex + 1} из ${questions.length}`}
+        >
+          <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
+        </div>
 
-      <div className="scenario-box">{currentQuestion.scenario}</div>
+        {currentQuestion.scenario && (
+          <div className="scenario-box">{currentQuestion.scenario}</div>
+        )}
 
-      <h2 className="question-heading">{currentQuestion.question}</h2>
+        <h2
+          ref={questionHeadingRef}
+          className="question-heading"
+          tabIndex={-1}
+        >
+          {currentQuestion.question}
+        </h2>
 
-      <div className="options-list">
-        {currentQuestion.options.map((optionText, index) => {
-          let className = 'option-btn';
-          let statusMark: string | null = null;
-          if (isAnswered) {
-            if (index === currentQuestion.correctIndex) {
-              className += ' correct';
-              statusMark = '✓';
-            } else if (index === selectedOption) {
-              className += ' incorrect';
-              statusMark = '✕';
-            } else {
-              className += ' dimmed';
+        <div className="options-list">
+          {currentQuestion.options.map((optionText, index) => {
+            let className = 'option-btn';
+            let statusMark: string | null = null;
+            if (isAnswered) {
+              if (index === currentQuestion.correctIndex) {
+                className += ' correct';
+                statusMark = '✓';
+              } else if (index === selectedOption) {
+                className += ' incorrect';
+                statusMark = '✕';
+              } else {
+                className += ' dimmed';
+              }
             }
-          }
 
-          return (
-            <button
-              key={index}
-              type="button"
-              className={className}
-              disabled={isAnswered}
-              onClick={() => handleSelectOption(index)}
-            >
-              <span className="option-letter">{OPTION_LETTERS[index]}</span>
-              <span className="option-text">{optionText}</span>
-              {statusMark && (
-                <span className="option-status-icon" aria-hidden="true">
-                  {statusMark}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+            return (
+              <button
+                key={index}
+                type="button"
+                className={className}
+                disabled={isAnswered}
+                onClick={() => handleSelectOption(index)}
+              >
+                <span className="option-letter">{OPTION_LETTERS[index]}</span>
+                <span className="option-text">{optionText}</span>
+                {statusMark && (
+                  <span className="option-status-icon" aria-hidden="true">
+                    {statusMark}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {isAnswered && (
         <>
@@ -219,7 +250,6 @@ export function QuizScreen({
 
           <div
             className={`explanation-box ${isCorrect ? 'is-correct' : 'is-wrong'}`}
-            role="status"
           >
             <p className="explanation-status">
               <span>{isCorrect ? '✓ Верно' : '✕ Ошибка'}</span>
@@ -228,6 +258,6 @@ export function QuizScreen({
           </div>
         </>
       )}
-    </section>
+    </div>
   );
 }

@@ -13,7 +13,7 @@ export async function downloadPermitPng(params: {
   playerName?: string;
   tableName?: string;
   examLabel?: string;
-}): Promise<void> {
+}): Promise<boolean> {
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     try {
       await document.fonts.ready;
@@ -42,7 +42,7 @@ export async function downloadPermitPng(params: {
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    return;
+    return false;
   }
 
   const tonePalette = TONE_COLORS[evaluation.verdict.tone];
@@ -73,10 +73,11 @@ export async function downloadPermitPng(params: {
   ctx.lineWidth = 1.5;
   ctx.strokeRect(38, 38, width - 76, height - 76);
 
-  // Header: system (+ optional topic) on left, date and optional table name on right
+  // Header: adaptive font size avoids squeezing long topic titles
   ctx.fillStyle = '#1d1a16';
-  ctx.font = '700 30px "Playfair Display", Georgia, serif';
-  ctx.fillText(headerTitle, 64, 82, 680);
+  const headerFontSize = headerTitle.length > 34 ? 24 : 30;
+  ctx.font = `700 ${headerFontSize}px "Playfair Display", Georgia, serif`;
+  ctx.fillText(headerTitle, 64, 80, 680);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#5f5549';
@@ -90,12 +91,10 @@ export async function downloadPermitPng(params: {
   ctx.textAlign = 'left';
 
   if (hasPlayer) {
-    // Player name
     ctx.fillStyle = '#1d1a16';
     ctx.font = '700 42px "Playfair Display", Georgia, serif';
     ctx.fillText(trimmedPlayer.slice(0, 42), 64, 192, 660);
 
-    // Divider
     ctx.strokeStyle = '#d6cbb8';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -191,4 +190,5 @@ export async function downloadPermitPng(params: {
   link.download = `permit-${system.id}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
+  return true;
 }

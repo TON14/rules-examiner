@@ -72,6 +72,7 @@ export function App() {
       } else {
         setExamSession(null);
       }
+      window.scrollTo({ top: 0, behavior: 'auto' });
     };
 
     window.addEventListener('hashchange', handleHashChange);
@@ -88,6 +89,7 @@ export function App() {
           }
         : null,
     );
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const handleRetry = useCallback(() => {
@@ -95,10 +97,16 @@ export function App() {
       return;
     }
     setExamSession((prev) => createExamSession(route, (prev?.runId ?? 0) + 1));
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, [route]);
 
   const currentSystem =
     route.view === 'start' ? null : getSystemById(route.systemId);
+
+  const activeTableName =
+    initialUrl.systemId && currentSystem?.id === initialUrl.systemId
+      ? tableName
+      : '';
 
   return (
     <div className="app-shell">
@@ -193,6 +201,9 @@ export function App() {
             questions={examSession.questions}
             showTopicPill={examSession.showTopicPill}
             onComplete={handleCompleteQuiz}
+            onEmptyBack={() =>
+              navigateTo({ view: 'game', systemId: examSession.system.id })
+            }
           />
         )}
 
@@ -202,7 +213,7 @@ export function App() {
             questions={examSession.questions}
             answers={examSession.answers}
             playerName={playerName}
-            tableName={tableName}
+            tableName={activeTableName}
             examLabel={examSession.label}
             onPlayerNameChange={setPlayerName}
             onRetry={handleRetry}

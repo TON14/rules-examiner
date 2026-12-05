@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameSystem, Question, QuizAnswerRecord } from '../types/quiz';
 import { downloadPermitPng } from '../utils/certificate';
 import { evaluateQuiz } from '../utils/quizLogic';
@@ -33,6 +33,15 @@ export function ResultScreen({
   const [showMistakes, setShowMistakes] = useState(
     () => evaluation.verdict.tone === 'fail',
   );
+  const savedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
 
   const mistakes = useMemo(() => {
     const answerById = new Map(answers.map((a) => [a.questionId, a]));
@@ -62,15 +71,21 @@ export function ResultScreen({
   );
 
   const handleDownloadPng = async () => {
-    await downloadPermitPng({
+    const ok = await downloadPermitPng({
       system,
       evaluation,
       playerName,
       tableName,
       examLabel,
     });
+    if (!ok) {
+      return;
+    }
     setPngSaved(true);
-    window.setTimeout(() => setPngSaved(false), 2200);
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = window.setTimeout(() => setPngSaved(false), 2200);
   };
 
   const isFail = evaluation.verdict.tone === 'fail';
@@ -91,17 +106,6 @@ export function ResultScreen({
         </div>
 
         <div className="permit-inner">
-          <input
-            id="result-player-name"
-            className="permit-player-input"
-            type="text"
-            aria-label="Имя для удостоверения"
-            placeholder="Впишите имя (необязательно)"
-            value={playerName}
-            onChange={(e) => onPlayerNameChange(e.target.value)}
-            maxLength={48}
-          />
-
           <div className="permit-main-row">
             <div className="score-row">
               <span className={`score-big ${evaluation.verdict.tone}`}>
@@ -135,6 +139,17 @@ export function ResultScreen({
               ))}
             </div>
           )}
+
+          <input
+            id="result-player-name"
+            className="permit-player-input"
+            type="text"
+            aria-label="Имя для удостоверения"
+            placeholder="Впишите имя (необязательно)"
+            value={playerName}
+            onChange={(e) => onPlayerNameChange(e.target.value)}
+            maxLength={42}
+          />
         </div>
       </div>
 
@@ -181,25 +196,41 @@ export function ResultScreen({
           </button>
 
           {showMistakes && (
-            <div className="mistake-list">
-              {mistakes.map(({ question, chosenText, correctText }) => (
-                <article key={question.id} className="mistake-item">
-                  <p className="mistake-scenario">{question.scenario}</p>
-                  <p className="mistake-question">{question.question}</p>
-                  <div className="mistake-answers">
-                    <p className="mistake-answer-row mistake-wrong">
-                      <span aria-hidden="true">✕</span>
-                      <span>{chosenText}</span>
-                    </p>
-                    <p className="mistake-answer-row mistake-right">
-                      <span aria-hidden="true">✓</span>
-                      <span>{correctText}</span>
-                    </p>
-                  </div>
-                  <p className="mistake-explanation">{question.explanation}</p>
-                </article>
-              ))}
-            </div>
+            <>
+              <div className="mistake-list">
+                {mistakes.map(({ question, chosenText, correctText }) => (
+                  <article key={question.id} className="mistake-item">
+                    {question.scenario && (
+                      <p className="mistake-scenario">{question.scenario}</p>
+                    )}
+                    <p className="mistake-question">{question.question}</p>
+                    <div className="mistake-answers">
+                      <p className="mistake-answer-row mistake-wrong">
+                        <span aria-hidden="true">✕</span>
+                        <span>{chosenText}</span>
+                      </p>
+                      <p className="mistake-answer-row mistake-right">
+                        <span aria-hidden="true">✓</span>
+                        <span>{correctText}</span>
+                      </p>
+                    </div>
+                    <p className="mistake-explanation">{question.explanation}</p>
+                  </article>
+                ))}
+              </div>
+
+              {mistakes.length >= 4 && (
+                <div className="mistakes-footer-action">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={onRetry}
+                  >
+                    Пройти ещё раз
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
