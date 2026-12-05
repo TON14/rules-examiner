@@ -36,6 +36,13 @@ for (const file of files) {
     }
   }
 
+  if (
+    data.fullExamPerTopic !== undefined &&
+    (!Number.isInteger(data.fullExamPerTopic) || data.fullExamPerTopic <= 0)
+  ) {
+    fail(file, 'Поле "fullExamPerTopic" должно быть целым числом > 0.');
+  }
+
   if (!Array.isArray(data.topics) || data.topics.length === 0) {
     fail(file, 'Массив "topics" должен содержать хотя бы одну тему.');
     continue;

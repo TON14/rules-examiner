@@ -37,6 +37,21 @@ export function formatRussianQuestions(count: number): string {
   return `${count} вопросов`;
 }
 
+export function formatRussianTopics(count: number): string {
+  const abs = Math.abs(count) % 100;
+  const lastDigit = abs % 10;
+  if (abs > 10 && abs < 20) {
+    return `${count} тем`;
+  }
+  if (lastDigit === 1) {
+    return `${count} тема`;
+  }
+  if (lastDigit >= 2 && lastDigit <= 4) {
+    return `${count} темы`;
+  }
+  return `${count} тем`;
+}
+
 function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -54,6 +69,36 @@ export function selectQuestions(
   const allowed = new Set(topicIds);
   const filtered = system.questions.filter((q) => allowed.has(q.topicId));
   return shuffle ? shuffleArray(filtered) : filtered;
+}
+
+export function getFullExamQuestionCount(system: GameSystem): number {
+  const perTopic = system.fullExamPerTopic;
+  if (!perTopic || perTopic <= 0) {
+    return system.questions.length;
+  }
+  return system.topics.reduce((sum, topic) => {
+    const countInTopic = system.questions.filter(
+      (q) => q.topicId === topic.id,
+    ).length;
+    return sum + Math.min(countInTopic, perTopic);
+  }, 0);
+}
+
+export function selectFullExamQuestions(system: GameSystem): Question[] {
+  const perTopic = system.fullExamPerTopic;
+  if (!perTopic || perTopic <= 0) {
+    return selectQuestions(
+      system,
+      system.topics.map((t) => t.id),
+      true,
+    );
+  }
+  const picked: Question[] = [];
+  for (const topic of system.topics) {
+    const inTopic = system.questions.filter((q) => q.topicId === topic.id);
+    picked.push(...shuffleArray(inTopic).slice(0, perTopic));
+  }
+  return shuffleArray(picked);
 }
 
 export function resolveVerdict(system: GameSystem, percent: number): VerdictTier {

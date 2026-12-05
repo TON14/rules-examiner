@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { GameSystem } from '../types/quiz';
+import { formatRussianTopics } from '../utils/quizLogic';
 
 interface StartScreenProps {
   systems: GameSystem[];
@@ -79,7 +80,6 @@ export function StartScreen({ systems, onSelectSystem }: StartScreenProps) {
               <div className="system-picker-grid">
                 {items.map((sys) => {
                   const count = sys.questions.length;
-                  const approxMinutes = Math.max(2, Math.round(count / 3));
                   return (
                     <button
                       key={sys.id}
@@ -99,7 +99,7 @@ export function StartScreen({ systems, onSelectSystem }: StartScreenProps) {
                       <div className="system-card-body">
                         <span className="system-card-name">{sys.name}</span>
                         <span className="system-card-meta">
-                          {count} вопр. · ~{approxMinutes} мин
+                          {formatRussianTopics(sys.topics.length)} · {count} вопр.
                         </span>
                       </div>
                     </button>

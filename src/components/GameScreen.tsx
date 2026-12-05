@@ -1,16 +1,21 @@
 import { useMemo } from 'react';
 import type { GameSystem } from '../types/quiz';
-import { formatRussianQuestions } from '../utils/quizLogic';
+import {
+  formatRussianQuestions,
+  getFullExamQuestionCount,
+} from '../utils/quizLogic';
 
 interface GameScreenProps {
   system: GameSystem;
   onStartFullExam: () => void;
+  onStartAllQuestions: () => void;
   onStartTopic: (topicId: string) => void;
 }
 
 export function GameScreen({
   system,
   onStartFullExam,
+  onStartAllQuestions,
   onStartTopic,
 }: GameScreenProps) {
   const topicCounts = useMemo(() => {
@@ -21,8 +26,11 @@ export function GameScreen({
     return counts;
   }, [system.questions]);
 
+  const fullExamCount = getFullExamQuestionCount(system);
+  const approxMinutes = Math.max(2, Math.round(fullExamCount / 3));
   const totalCount = system.questions.length;
-  const approxMinutes = Math.max(2, Math.round(totalCount / 3));
+  const approxAllMinutes = Math.max(2, Math.round(totalCount / 3));
+  const hasAllQuestionsMode = totalCount > fullExamCount;
 
   return (
     <section className="exam-card game-card" aria-label={`Выбор темы: ${system.name}`}>
@@ -35,17 +43,32 @@ export function GameScreen({
         <h2 className="game-screen-title">{system.name}</h2>
       </div>
 
-      <button
-        type="button"
-        className="exam-full-btn"
-        disabled={totalCount === 0}
-        onClick={onStartFullExam}
-      >
-        <span className="exam-full-title">Полный экзамен</span>
-        <span className="exam-full-meta">
-          {formatRussianQuestions(totalCount)} · ~{approxMinutes} мин
-        </span>
-      </button>
+      <div className="exam-modes-row">
+        <button
+          type="button"
+          className="exam-full-btn"
+          disabled={fullExamCount === 0}
+          onClick={onStartFullExam}
+        >
+          <span className="exam-full-title">Полный экзамен</span>
+          <span className="exam-full-meta">
+            {formatRussianQuestions(fullExamCount)} · ~{approxMinutes} мин
+          </span>
+        </button>
+
+        {hasAllQuestionsMode && (
+          <button
+            type="button"
+            className="exam-all-btn"
+            onClick={onStartAllQuestions}
+          >
+            <span className="exam-all-title">Все вопросы</span>
+            <span className="exam-all-meta">
+              {formatRussianQuestions(totalCount)} · ~{approxAllMinutes} мин
+            </span>
+          </button>
+        )}
+      </div>
 
       <div className="topic-picker-grid">
         {system.topics.map((topic) => {

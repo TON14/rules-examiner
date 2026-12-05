@@ -3,7 +3,7 @@ import { GAME_SYSTEMS } from '../data/systems';
 export type AppRoute =
   | { view: 'start' }
   | { view: 'game'; systemId: string }
-  | { view: 'exam'; systemId: string; mode: 'full' | 'topic'; topicId?: string };
+  | { view: 'exam'; systemId: string; mode: 'full' | 'all' | 'topic'; topicId?: string };
 
 export function parseRoute(hash: string, search: string): AppRoute {
   const cleaned = hash.replace(/^#?\/?/, '').trim();
@@ -32,6 +32,10 @@ export function parseRoute(hash: string, search: string): AppRoute {
     return { view: 'exam', systemId: system.id, mode: 'full' };
   }
 
+  if (second === 'all') {
+    return { view: 'exam', systemId: system.id, mode: 'all' };
+  }
+
   if (system.topics.some((t) => t.id === second)) {
     return { view: 'exam', systemId: system.id, mode: 'topic', topicId: second };
   }
@@ -46,9 +50,13 @@ export function routeToHash(route: AppRoute): string {
     case 'game':
       return `#/${encodeURIComponent(route.systemId)}`;
     case 'exam':
-      return route.mode === 'full'
-        ? `#/${encodeURIComponent(route.systemId)}/full`
-        : `#/${encodeURIComponent(route.systemId)}/${encodeURIComponent(route.topicId ?? '')}`;
+      if (route.mode === 'full') {
+        return `#/${encodeURIComponent(route.systemId)}/full`;
+      }
+      if (route.mode === 'all') {
+        return `#/${encodeURIComponent(route.systemId)}/all`;
+      }
+      return `#/${encodeURIComponent(route.systemId)}/${encodeURIComponent(route.topicId ?? '')}`;
   }
 }
 

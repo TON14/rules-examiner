@@ -5,8 +5,15 @@ import { ResultScreen } from './components/ResultScreen';
 import { StartScreen } from './components/StartScreen';
 import { GAME_SYSTEMS, getSystemById } from './data/systems';
 import type { GameSystem, Question, QuizAnswerRecord } from './types/quiz';
-import { selectQuestions } from './utils/quizLogic';
+import { selectFullExamQuestions, selectQuestions } from './utils/quizLogic';
 import { type AppRoute, navigateTo, parseRoute } from './utils/router';
+import {
+  applyTheme,
+  getInitialTheme,
+  getStoredTheme,
+  persistTheme,
+  type Theme,
+} from './utils/theme';
 import { parseExamUrl } from './utils/urlConfig';
 
 interface ExamSession {
@@ -36,14 +43,25 @@ function createExamSession(
       isFinished: false,
     };
   }
+  if (route.mode === 'all') {
+    return {
+      runId,
+      system,
+      questions: selectQuestions(
+        system,
+        system.topics.map((t) => t.id),
+        true,
+      ),
+      label: 'Все вопросы',
+      showTopicPill: true,
+      answers: [],
+      isFinished: false,
+    };
+  }
   return {
     runId,
     system,
-    questions: selectQuestions(
-      system,
-      system.topics.map((t) => t.id),
-      true,
-    ),
+    questions: selectFullExamQuestions(system),
     label: 'Полный экзамен',
     showTopicPill: true,
     answers: [],
@@ -58,10 +76,37 @@ export function App() {
   );
   const [playerName, setPlayerName] = useState('');
   const [tableName] = useState(initialUrl.tableName ?? '');
+  const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
   const [examSession, setExamSession] = useState<ExamSession | null>(() => {
     const initialRoute = parseRoute(window.location.hash, window.location.search);
     return initialRoute.view === 'exam' ? createExamSession(initialRoute, 1) : null;
   });
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemThemeChange = (e: MediaQueryListEvent) => {
+      if (getStoredTheme() === null) {
+        setTheme(e.matches ? 'dark' : 'light');
+      }
+    };
+    mediaQuery.addEventListener('change', handleSystemThemeChange);
+    return () => mediaQuery.removeEventListener('change', handleSystemThemeChange);
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next: Theme = prev === 'dark' ? 'light' : 'dark';
+      persistTheme(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -122,6 +167,47 @@ export function App() {
             Допуск к столу
           </button>
         )}
+        <button
+          type="button"
+          className="theme-toggle-btn"
+          onClick={handleToggleTheme}
+          aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
+          title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+        >
+          {theme === 'dark' ? (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2" />
+              <path d="M12 20v2" />
+              <path d="m4.93 4.93 1.41 1.41" />
+              <path d="m17.66 17.66 1.41 1.41" />
+              <path d="M2 12h2" />
+              <path d="M20 12h2" />
+              <path d="m6.34 17.66-1.41 1.41" />
+              <path d="m19.07 4.93-1.41 1.41" />
+            </svg>
+          ) : (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          )}
+        </button>
       </header>
 
       <main className="main-content">
@@ -181,6 +267,13 @@ export function App() {
                 view: 'exam',
                 systemId: currentSystem.id,
                 mode: 'full',
+              })
+            }
+            onStartAllQuestions={() =>
+              navigateTo({
+                view: 'exam',
+                systemId: currentSystem.id,
+                mode: 'all',
               })
             }
             onStartTopic={(topicId) =>

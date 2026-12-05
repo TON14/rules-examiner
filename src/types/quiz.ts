@@ -34,6 +34,7 @@ export interface GameSystem {
   coverImage?: string;
   rulesUrl?: string;
   rulesLinkLabel?: string;
+  fullExamPerTopic?: number;
   topics: TopicMeta[];
   verdicts: VerdictTier[];
   questions: Question[];
