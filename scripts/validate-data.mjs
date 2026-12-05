@@ -60,6 +60,9 @@ for (const file of files) {
     if (typeof topic.title !== 'string' || topic.title.trim() === '') {
       fail(file, `У темы "${topic.id}" отсутствует "title".`);
     }
+    if (typeof topic.description !== 'string' || topic.description.trim() === '') {
+      fail(file, `У темы "${topic.id}" отсутствует "description".`);
+    }
   }
 
   if (!Array.isArray(data.verdicts) || data.verdicts.length === 0) {

@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import type { GameSystem } from '../types/quiz';
 import {
+  ALL_QUESTIONS_LABEL,
+  FULL_EXAM_LABEL,
   formatRussianQuestions,
   getFullExamQuestionCount,
 } from '../utils/quizLogic';
@@ -40,7 +42,7 @@ export function GameScreen({
             <img src={system.coverImage} alt={system.name} />
           </div>
         )}
-        <h2 className="game-screen-title">{system.name}</h2>
+        <h1 className="game-screen-title">{system.name}</h1>
       </div>
 
       <div className="exam-modes-row">
@@ -50,7 +52,7 @@ export function GameScreen({
           disabled={fullExamCount === 0}
           onClick={onStartFullExam}
         >
-          <span className="exam-full-title">Полный экзамен</span>
+          <span className="exam-full-title">{FULL_EXAM_LABEL}</span>
           <span className="exam-full-meta">
             {formatRussianQuestions(fullExamCount)} · ~{approxMinutes} мин
           </span>
@@ -62,7 +64,7 @@ export function GameScreen({
             className="exam-all-btn"
             onClick={onStartAllQuestions}
           >
-            <span className="exam-all-title">Все вопросы</span>
+            <span className="exam-all-title">{ALL_QUESTIONS_LABEL}</span>
             <span className="exam-all-meta">
               {formatRussianQuestions(totalCount)} · ~{approxAllMinutes} мин
             </span>

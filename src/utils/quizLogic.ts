@@ -5,6 +5,9 @@ import type {
   VerdictTier,
 } from '../types/quiz';
 
+export const FULL_EXAM_LABEL = 'Экзамен на допуск';
+export const ALL_QUESTIONS_LABEL = 'Марафон (все вопросы)';
+
 export interface TopicScore {
   topicId: string;
   title: string;

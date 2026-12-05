@@ -5,7 +5,12 @@ import { ResultScreen } from './components/ResultScreen';
 import { StartScreen } from './components/StartScreen';
 import { GAME_SYSTEMS, getSystemById } from './data/systems';
 import type { GameSystem, Question, QuizAnswerRecord } from './types/quiz';
-import { selectFullExamQuestions, selectQuestions } from './utils/quizLogic';
+import {
+  ALL_QUESTIONS_LABEL,
+  FULL_EXAM_LABEL,
+  selectFullExamQuestions,
+  selectQuestions,
+} from './utils/quizLogic';
 import { type AppRoute, navigateTo, parseRoute } from './utils/router';
 import {
   applyTheme,
@@ -52,7 +57,7 @@ function createExamSession(
         system.topics.map((t) => t.id),
         true,
       ),
-      label: 'Все вопросы',
+      label: ALL_QUESTIONS_LABEL,
       showTopicPill: true,
       answers: [],
       isFinished: false,
@@ -62,7 +67,7 @@ function createExamSession(
     runId,
     system,
     questions: selectFullExamQuestions(system),
-    label: 'Полный экзамен',
+    label: FULL_EXAM_LABEL,
     showTopicPill: true,
     answers: [],
     isFinished: false,

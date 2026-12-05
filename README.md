@@ -2,7 +2,10 @@
 
 Небольшое статическое веб-приложение (без бэкенда и баз данных), которое позволяет мастерам НРИ проверить базовое знание правил у игроков перед стартом партии, а игрокам — быстро освоить ключевые механики на живых игровых ситуациях и получить памятное удостоверение-допуск в формате PNG.
 
-Первая встроенная система — **Dungeon World** (на базе открытой лицензии **CC-BY 3.0**).
+Встроенные системы:
+- **Dungeon World** (`dungeon-world`, 48 вопросов, 6 разделов) — на базе открытой лицензии **CC-BY 3.0**.
+- **Dungeon World 2** (`dungeon-world-2`, 48 вопросов, 6 разделов) — по открытому плейтесту **Beta v3**.
+- **Sword World 1.0** (`sword-world-1`, 48 вопросов, 6 разделов) — учебные сценарные вопросы своими словами.
 
 ---
 
@@ -38,8 +41,8 @@ npm run build
 ### Добавить вопросы в Dungeon World
 1. Откройте `src/data/systems/dungeon-world.json`.
 2. Добавьте новый объект в массив `"questions"`:
-   - `"id"` — уникальный строковый идентификатор (например, `"dw-16"`).
-   - `"topicId"` — один из ID разделов из массива `"topics"` (`"basics"`, `"combat"`, `"moves"`, `"survival"`).
+   - `"id"` — уникальный строковый идентификатор (например, `"dw-49"`).
+   - `"topicId"` — один из ID разделов из массива `"topics"` (`"basics"`, `"combat"`, `"exploration"`, `"gear_magic"`, `"camp_survival"`, `"progress"`).
    - `"difficulty"` — `"basic"` или `"intermediate"`.
    - `"scenario"` — короткая игровая ситуация за столом.
    - `"question"` — сам вопрос.
@@ -51,9 +54,10 @@ npm run build
 
 ### Добавить новую систему (например, Pathfinder, Ктулху, Blades in the Dark)
 1. Скопируйте `src/data/systems/dungeon-world.json` в новый файл, например `src/data/systems/blades-in-the-dark.json`.
-2. Заполните поля `id`, `name`, `tagline`, `edition`, `diceNotation`, `licenseNotice`, `topics`, `verdicts` и `questions`. При наличии открытых правил можно также указать необязательные поля `rulesUrl` (ссылка на правила) и `rulesLinkLabel` (текст ссылки).
-3. Импортируйте новый JSON и добавьте его в массив `GAME_SYSTEMS` в файле `src/data/systems/index.ts`.
-4. Прогоните `npm run validate-data && npm run build`.
+2. Заполните поля `id`, `name`, `tagline`, `edition`, `diceNotation`, `licenseNotice`, `topics` (у каждой темы обязательны `id`, `title`, `description`), `verdicts` (обязателен базовый порог `minPercent: 0` и поля `stamp`, `title`, `subtitle`, `tone`) и `questions`.
+3. При необходимости укажите необязательные поля: `coverImage` (обложку храните в `public/covers/<id>.png` и указывайте как `./covers/<id>.png`), `fullExamPerTopic` (сколько вопросов брать из каждого раздела в режим «Экзамен на допуск`), `rulesUrl` и `rulesLinkLabel`.
+4. Импортируйте новый JSON и добавьте его в массив `GAME_SYSTEMS` в файле `src/data/systems/index.ts`.
+5. Прогоните `npm run validate-data && npm run build`.
 
 ---
 
@@ -81,6 +85,8 @@ npm run build
 
 ---
 
-## Лицензия контента (Dungeon World)
+## Лицензия контента
 
-Материалы по правилам основаны на открытом тексте **Dungeon World** (Sage LaTorra & Adam Koebel), распространяемом по лицензии **Creative Commons Attribution 3.0 Unported (CC-BY 3.0)**, и открытом русском переводе (Indigo Games / Тамара Персикова): https://vk.ru/wall-29017935_4591. Все сценарные вопросы сформулированы как учебные примеры и не содержат копирования защищённых текстов сторонних игр.
+- **Dungeon World:** материалы основаны на открытом тексте **Dungeon World** (Sage LaTorra & Adam Koebel, **Creative Commons Attribution 3.0 Unported / CC-BY 3.0**) и открытом русском переводе (Indigo Games / Тамара Персикова): https://vk.ru/wall-29017935_4591.
+- **Dungeon World 2:** вопросы составлены по материалам открытого плейтеста **Beta v3** в форме учебных примеров.
+- **Sword World 1.0:** учебные сценарные вопросы сформулированы своими словами без копирования защищённых текстов.

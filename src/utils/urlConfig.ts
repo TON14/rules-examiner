@@ -5,11 +5,18 @@ export interface ExamUrlConfig {
   isFromGmLink: boolean;
 }
 
+const MAX_TABLE_NAME_LENGTH = 48;
+
+function normalizeTableName(value: string | null | undefined): string | undefined {
+  const normalized = value?.replace(/\s+/g, ' ').trim();
+  return normalized ? normalized.slice(0, MAX_TABLE_NAME_LENGTH) : undefined;
+}
+
 export function parseExamUrl(search: string): ExamUrlConfig {
   const params = new URLSearchParams(search);
   const rawSystem = params.get('system')?.trim() || undefined;
   const rawTopics = params.get('topics')?.trim() || undefined;
-  const rawTable = params.get('table')?.trim() || undefined;
+  const rawTable = normalizeTableName(params.get('table'));
 
   const topicIds = rawTopics
     ? rawTopics
@@ -40,7 +47,7 @@ export function buildExamLink(params: {
     url.searchParams.set('topics', params.topicIds.join(','));
   }
 
-  const trimmedTable = params.tableName?.trim();
+  const trimmedTable = normalizeTableName(params.tableName);
   if (trimmedTable) {
     url.searchParams.set('table', trimmedTable);
   }

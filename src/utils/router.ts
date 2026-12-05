@@ -5,18 +5,28 @@ export type AppRoute =
   | { view: 'game'; systemId: string }
   | { view: 'exam'; systemId: string; mode: 'full' | 'all' | 'topic'; topicId?: string };
 
+function safeDecodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 export function parseRoute(hash: string, search: string): AppRoute {
   const cleaned = hash.replace(/^#?\/?/, '').trim();
   if (!cleaned) {
-    const params = new URLSearchParams(search);
-    const legacySystem = params.get('system')?.trim();
-    if (legacySystem && GAME_SYSTEMS.some((s) => s.id === legacySystem)) {
-      return { view: 'game', systemId: legacySystem };
+    if (!hash) {
+      const params = new URLSearchParams(search);
+      const legacySystem = params.get('system')?.trim();
+      if (legacySystem && GAME_SYSTEMS.some((s) => s.id === legacySystem)) {
+        return { view: 'game', systemId: legacySystem };
+      }
     }
     return { view: 'start' };
   }
 
-  const segments = cleaned.split('/').map((s) => decodeURIComponent(s)).filter(Boolean);
+  const segments = cleaned.split('/').map(safeDecodeSegment).filter(Boolean);
   const [systemId, second] = segments;
 
   const system = GAME_SYSTEMS.find((s) => s.id === systemId);

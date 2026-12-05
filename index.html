@@ -4,19 +4,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f1e7" />
+    <meta
+      name="description"
+      content="Быстрая проверка базовых правил настольных ролевых игр на игровых ситуациях с выдачей удостоверения допуска."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Допуск к столу — Экзамен по правилам НРИ" />
+    <meta
+      property="og:description"
+      content="Быстрая проверка базовых правил настольных ролевых игр на игровых ситуациях с выдачей удостоверения допуска."
+    />
     <script>
       (function () {
+        var stored = null;
         try {
-          var stored = localStorage.getItem('table-permit-theme');
-          var theme =
-            stored === 'dark' || stored === 'light'
-              ? stored
-              : window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light';
+          stored = localStorage.getItem('table-permit-theme');
+        } catch (e) {}
+        try {
+          var isDark =
+            stored === 'dark' ||
+            (stored !== 'light' &&
+              typeof window.matchMedia === 'function' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = isDark ? 'dark' : 'light';
           document.documentElement.dataset.theme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#14120f' : '#f6f1e7');
+          if (meta) meta.setAttribute('content', isDark ? '#14120f' : '#f6f1e7');
         } catch (e) {}
       })();
     </script>

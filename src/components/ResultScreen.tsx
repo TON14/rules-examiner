@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameSystem, Question, QuizAnswerRecord } from '../types/quiz';
 import { downloadPermitPng } from '../utils/certificate';
-import { evaluateQuiz } from '../utils/quizLogic';
+import { FULL_EXAM_LABEL, evaluateQuiz } from '../utils/quizLogic';
 
 interface ResultScreenProps {
   system: GameSystem;
@@ -34,8 +34,11 @@ export function ResultScreen({
     () => evaluation.verdict.tone === 'fail',
   );
   const savedTimerRef = useRef<number | null>(null);
+  const isDownloadingRef = useRef(false);
+  const verdictHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    verdictHeadingRef.current?.focus({ preventScroll: true });
     return () => {
       if (savedTimerRef.current !== null) {
         window.clearTimeout(savedTimerRef.current);
@@ -71,26 +74,34 @@ export function ResultScreen({
   );
 
   const handleDownloadPng = async () => {
-    const ok = await downloadPermitPng({
-      system,
-      evaluation,
-      playerName,
-      tableName,
-      examLabel,
-    });
-    if (!ok) {
+    if (isDownloadingRef.current) {
       return;
     }
-    setPngSaved(true);
-    if (savedTimerRef.current !== null) {
-      window.clearTimeout(savedTimerRef.current);
+    isDownloadingRef.current = true;
+    try {
+      const ok = await downloadPermitPng({
+        system,
+        evaluation,
+        playerName,
+        tableName,
+        examLabel,
+      });
+      if (!ok) {
+        return;
+      }
+      setPngSaved(true);
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+      savedTimerRef.current = window.setTimeout(() => setPngSaved(false), 2200);
+    } finally {
+      isDownloadingRef.current = false;
     }
-    savedTimerRef.current = window.setTimeout(() => setPngSaved(false), 2200);
   };
 
   const isFail = evaluation.verdict.tone === 'fail';
   const scopeTitle =
-    examLabel && examLabel !== 'Полный экзамен'
+    examLabel && examLabel !== FULL_EXAM_LABEL
       ? `${system.name} · ${examLabel}`
       : system.name;
 
@@ -111,7 +122,13 @@ export function ResultScreen({
               <span className={`score-big ${evaluation.verdict.tone}`}>
                 {evaluation.correctCount}/{evaluation.totalCount} ({evaluation.percent}%)
               </span>
-              <h2 className="verdict-title">{evaluation.verdict.title}</h2>
+              <h1
+                ref={verdictHeadingRef}
+                className="verdict-title"
+                tabIndex={-1}
+              >
+                {evaluation.verdict.title}
+              </h1>
             </div>
 
             <div className={`stamp-box ${evaluation.verdict.tone}`}>

@@ -206,6 +206,10 @@ input {
   border-color: var(--border-strong);
 }
 
+.text-input::placeholder {
+  color: var(--ink-muted);
+}
+
 /* Start Screen & Catalog */
 .start-card {
   max-width: 100%;
@@ -445,18 +449,19 @@ input {
   flex-wrap: wrap;
   min-height: 58px;
   padding: 14px 18px;
-  border: 2px solid var(--border-strong);
+  border: 2px solid var(--ink-primary);
   border-radius: var(--radius-md);
   background: var(--ink-primary);
   color: var(--bg-card);
   box-shadow: var(--shadow-btn);
   cursor: pointer;
   text-align: left;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
 .exam-full-btn:hover:not(:disabled) {
   background: var(--ink-hover);
+  border-color: var(--ink-hover);
 }
 
 .exam-full-btn:active:not(:disabled) {
@@ -591,12 +596,14 @@ input {
 
 .btn-primary {
   background: var(--ink-primary);
+  border-color: var(--ink-primary);
   color: var(--bg-card);
   box-shadow: var(--shadow-btn);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--ink-hover);
+  border-color: var(--ink-hover);
 }
 
 .btn-secondary {
@@ -975,6 +982,16 @@ input {
   margin: 0;
   font-family: var(--font-serif);
   font-size: 1.24rem;
+}
+
+.verdict-title:focus {
+  outline: none;
+}
+
+.verdict-title:focus-visible {
+  outline: 2.5px solid var(--accent-crimson);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .topic-bars {

@@ -44,9 +44,15 @@ export function QuizScreen({
 
   useEffect(() => {
     if (currentIndex > 0) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      questionHeadingRef.current?.focus({ preventScroll: true });
+      const prefersReducedMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      });
     }
+    questionHeadingRef.current?.focus({ preventScroll: true });
   }, [currentIndex]);
 
   const isAnswered = selectedOption !== null;
@@ -56,8 +62,11 @@ export function QuizScreen({
     if (!isAnswered) {
       return;
     }
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     nextBtnRef.current?.scrollIntoView({
-      behavior: 'smooth',
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
       block: 'nearest',
     });
     nextBtnRef.current?.focus({ preventScroll: true });
@@ -95,7 +104,7 @@ export function QuizScreen({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!currentQuestion) {
+      if (!currentQuestion || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
       const target = event.target as HTMLElement | null;
@@ -190,13 +199,13 @@ export function QuizScreen({
           <div className="scenario-box">{currentQuestion.scenario}</div>
         )}
 
-        <h2
+        <h1
           ref={questionHeadingRef}
           className="question-heading"
           tabIndex={-1}
         >
           {currentQuestion.question}
-        </h2>
+        </h1>
 
         <div className="options-list">
           {currentQuestion.options.map((optionText, index) => {

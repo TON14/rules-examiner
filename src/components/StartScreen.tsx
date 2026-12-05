@@ -14,6 +14,7 @@ function getInitialLetter(name: string): string {
 
 export function StartScreen({ systems, onSelectSystem }: StartScreenProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [failedCovers, setFailedCovers] = useState<Record<string, boolean>>({});
 
   const sortedSystems = useMemo(
     () => [...systems].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
@@ -88,8 +89,18 @@ export function StartScreen({ systems, onSelectSystem }: StartScreenProps) {
                       onClick={() => onSelectSystem(sys.id)}
                     >
                       <div className="system-card-cover">
-                        {sys.coverImage ? (
-                          <img src={sys.coverImage} alt={sys.name} loading="lazy" />
+                        {sys.coverImage && !failedCovers[sys.id] ? (
+                          <img
+                            src={sys.coverImage}
+                            alt=""
+                            loading="lazy"
+                            onError={() =>
+                              setFailedCovers((prev) => ({
+                                ...prev,
+                                [sys.id]: true,
+                              }))
+                            }
+                          />
                         ) : (
                           <div className="system-card-cover-fallback">
                             {getInitialLetter(sys.name)}

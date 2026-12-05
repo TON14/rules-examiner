@@ -1,11 +1,40 @@
 import type { GameSystem, VerdictTier } from '../types/quiz';
-import type { QuizEvaluation } from './quizLogic';
+import { FULL_EXAM_LABEL, type QuizEvaluation } from './quizLogic';
 
 const TONE_COLORS: Record<VerdictTier['tone'], { main: string; soft: string }> = {
   pass: { main: '#236446', soft: 'rgba(35, 100, 70, 0.12)' },
   conditional: { main: '#8d6016', soft: 'rgba(141, 96, 22, 0.14)' },
   fail: { main: '#9b2c2c', soft: 'rgba(155, 44, 44, 0.12)' },
 };
+
+async function waitForFonts(timeoutMs = 700): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts?.ready) {
+    return;
+  }
+  try {
+    await Promise.race([
+      document.fonts.ready.then(() => undefined),
+      new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs)),
+    ]);
+  } catch {
+    // Fall back cleanly if FontFaceSet readiness rejects
+  }
+}
+
+function fitTextWithEllipsis(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string {
+  if (ctx.measureText(text).width <= maxWidth) {
+    return text;
+  }
+  let truncated = text;
+  while (truncated.length > 1 && ctx.measureText(`${truncated}…`).width > maxWidth) {
+    truncated = truncated.slice(0, -1).trimEnd();
+  }
+  return `${truncated}…`;
+}
 
 export async function downloadPermitPng(params: {
   system: GameSystem;
@@ -14,16 +43,11 @@ export async function downloadPermitPng(params: {
   tableName?: string;
   examLabel?: string;
 }): Promise<boolean> {
-  if (typeof document !== 'undefined' && document.fonts?.ready) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // Fall back cleanly if FontFaceSet readiness rejects
-    }
-  }
+  await waitForFonts();
 
   const { system, evaluation, playerName, tableName, examLabel } = params;
-  const trimmedPlayer = playerName?.trim() || '';
+  const trimmedPlayer = playerName?.replace(/\s+/g, ' ').trim() || '';
+  const trimmedTable = tableName?.replace(/\s+/g, ' ').trim() || '';
   const hasPlayer = trimmedPlayer.length > 0;
   const showTopics = evaluation.topicScores.length > 1;
   const topicRows = showTopics ? Math.ceil(evaluation.topicScores.length / 2) : 0;
@@ -52,7 +76,7 @@ export async function downloadPermitPng(params: {
     year: 'numeric',
   });
   const headerTitle =
-    examLabel && examLabel !== 'Полный экзамен'
+    examLabel && examLabel !== FULL_EXAM_LABEL
       ? `${system.name} · ${examLabel}`
       : system.name;
 
@@ -77,14 +101,14 @@ export async function downloadPermitPng(params: {
   ctx.fillStyle = '#1d1a16';
   const headerFontSize = headerTitle.length > 34 ? 24 : 30;
   ctx.font = `700 ${headerFontSize}px "Playfair Display", Georgia, serif`;
-  ctx.fillText(headerTitle, 64, 80, 680);
+  ctx.fillText(fitTextWithEllipsis(ctx, headerTitle, 680), 64, 80);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#5f5549';
   ctx.font = '500 17px "JetBrains Mono", monospace';
-  if (tableName?.trim()) {
+  if (trimmedTable) {
     ctx.fillText(dateText, width - 64, 68, 360);
-    ctx.fillText(tableName.trim().slice(0, 34), width - 64, 96, 360);
+    ctx.fillText(fitTextWithEllipsis(ctx, trimmedTable.slice(0, 34), 360), width - 64, 96);
   } else {
     ctx.fillText(dateText, width - 64, 80, 360);
   }
@@ -92,8 +116,16 @@ export async function downloadPermitPng(params: {
 
   if (hasPlayer) {
     ctx.fillStyle = '#1d1a16';
-    ctx.font = '700 42px "Playfair Display", Georgia, serif';
-    ctx.fillText(trimmedPlayer.slice(0, 42), 64, 192, 660);
+    const playerText = trimmedPlayer.slice(0, 42);
+    let playerFontSize = 42;
+    while (playerFontSize > 24) {
+      ctx.font = `700 ${playerFontSize}px "Playfair Display", Georgia, serif`;
+      if (ctx.measureText(playerText).width <= 660) {
+        break;
+      }
+      playerFontSize -= 2;
+    }
+    ctx.fillText(fitTextWithEllipsis(ctx, playerText, 660), 64, 192);
 
     ctx.strokeStyle = '#d6cbb8';
     ctx.lineWidth = 1.5;
@@ -186,9 +218,31 @@ export async function downloadPermitPng(params: {
   ctx.fillText(evaluation.verdict.stamp, 0, 1, stampWidth - 32);
   ctx.restore();
 
-  const link = document.createElement('a');
-  link.download = `permit-${system.id}.png`;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
+  const filename = `permit-${system.id}.png`;
+  const triggerHrefDownload = (href: string, revokeAfter: boolean) => {
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = href;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    if (revokeAfter) {
+      window.setTimeout(() => URL.revokeObjectURL(href), 1500);
+    }
+  };
+
+  if (typeof canvas.toBlob === 'function' && typeof URL.createObjectURL === 'function') {
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/png'),
+    );
+    if (blob) {
+      const objectUrl = URL.createObjectURL(blob);
+      triggerHrefDownload(objectUrl, true);
+      return true;
+    }
+  }
+
+  triggerHrefDownload(canvas.toDataURL('image/png'), false);
   return true;
 }
