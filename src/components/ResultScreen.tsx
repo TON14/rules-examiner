@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameSystem, Question, QuizAnswerRecord } from '../types/quiz';
-import { downloadPermitPng } from '../utils/certificate';
+import {
+  downloadPermitPng,
+  sharePermit,
+  type SharePermitResult,
+} from '../utils/certificate';
 import { FULL_EXAM_LABEL, evaluateQuiz } from '../utils/quizLogic';
 
 interface ResultScreenProps {
@@ -30,11 +34,14 @@ export function ResultScreen({
   );
 
   const [pngSaved, setPngSaved] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [showMistakes, setShowMistakes] = useState(
     () => evaluation.verdict.tone === 'fail',
   );
   const savedTimerRef = useRef<number | null>(null);
+  const shareTimerRef = useRef<number | null>(null);
   const isDownloadingRef = useRef(false);
+  const isSharingRef = useRef(false);
   const verdictHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -42,6 +49,9 @@ export function ResultScreen({
     return () => {
       if (savedTimerRef.current !== null) {
         window.clearTimeout(savedTimerRef.current);
+      }
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
       }
     };
   }, []);
@@ -96,6 +106,39 @@ export function ResultScreen({
       savedTimerRef.current = window.setTimeout(() => setPngSaved(false), 2200);
     } finally {
       isDownloadingRef.current = false;
+    }
+  };
+
+  const handleShare = async () => {
+    if (isSharingRef.current) {
+      return;
+    }
+    isSharingRef.current = true;
+    try {
+      const result: SharePermitResult = await sharePermit({
+        system,
+        evaluation,
+        playerName,
+        tableName,
+        examLabel,
+      });
+      const labelByResult: Partial<Record<SharePermitResult, string>> = {
+        shared: '✓ Отправлено',
+        'copied-image': '✓ Картинка скопирована',
+        'copied-text': '✓ Текст скопирован',
+        downloaded: '✓ PNG сохранён',
+      };
+      const message = labelByResult[result];
+      if (!message) {
+        return;
+      }
+      setShareFeedback(message);
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+      shareTimerRef.current = window.setTimeout(() => setShareFeedback(null), 2400);
+    } finally {
+      isSharingRef.current = false;
     }
   };
 
@@ -178,6 +221,13 @@ export function ResultScreen({
             </button>
             <button
               type="button"
+              className="btn btn-secondary"
+              onClick={handleShare}
+            >
+              {shareFeedback ?? 'Поделиться'}
+            </button>
+            <button
+              type="button"
               className="btn btn-ghost"
               onClick={handleDownloadPng}
             >
@@ -189,11 +239,18 @@ export function ResultScreen({
             <button
               type="button"
               className="btn btn-primary"
+              onClick={handleShare}
+            >
+              {shareFeedback ?? 'Поделиться'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
               onClick={handleDownloadPng}
             >
               {pngSaved ? '✓ PNG сохранён' : 'Скачать PNG'}
             </button>
-            <button type="button" className="btn btn-secondary" onClick={onRetry}>
+            <button type="button" className="btn btn-ghost" onClick={onRetry}>
               Пройти ещё раз
             </button>
           </>
