@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import type { ExamTier, GameSystem, TopicMeta } from '../types/quiz';
 import {
-  ALL_QUESTIONS_LABEL,
   EXAM_TIERS,
   EXAM_TIER_TITLES,
   formatRussianQuestions,
@@ -13,14 +12,12 @@ import {
 interface GameScreenProps {
   system: GameSystem;
   onStartTierExam: (tier: ExamTier) => void;
-  onStartAllQuestions: () => void;
   onStartTopic: (topicId: string) => void;
 }
 
 export function GameScreen({
   system,
   onStartTierExam,
-  onStartAllQuestions,
   onStartTopic,
 }: GameScreenProps) {
   const topicCounts = useMemo(() => {
@@ -49,11 +46,6 @@ export function GameScreen({
     () => EXAM_TIERS.flatMap((tier) => topicsByTier.get(tier) ?? []),
     [topicsByTier],
   );
-
-  const highestTierCount = getTierExamQuestionCount(system, 'advanced');
-  const totalCount = system.questions.length;
-  const approxAllMinutes = Math.max(2, Math.round(totalCount / 3));
-  const hasAllQuestionsMode = totalCount > highestTierCount;
 
   return (
     <section className="exam-card game-card" aria-label={`Выбор режима: ${system.name}`}>
@@ -88,7 +80,12 @@ export function GameScreen({
                 ? `${EXAM_TIER_TITLES.basic} + ${tierTopicNames}`
                 : tierTopicNames;
             } else {
-              scopeLabel = 'Все разделы · сложные случаи';
+              const hasLowerTopics =
+                (topicsByTier.get('basic') ?? []).length > 0 ||
+                (topicsByTier.get('intermediate') ?? []).length > 0;
+              scopeLabel = hasLowerTopics
+                ? 'Все разделы системы'
+                : tierTopics.map((t) => t.title).join(', ');
             }
 
             return (
@@ -138,19 +135,6 @@ export function GameScreen({
           })}
         </div>
       </section>
-
-      {hasAllQuestionsMode && (
-        <button
-          type="button"
-          className="exam-all-btn"
-          onClick={onStartAllQuestions}
-        >
-          <span className="exam-all-title">{ALL_QUESTIONS_LABEL}</span>
-          <span className="exam-all-meta">
-            {formatRussianQuestions(totalCount)} · ~{approxAllMinutes} мин
-          </span>
-        </button>
-      )}
     </section>
   );
 }

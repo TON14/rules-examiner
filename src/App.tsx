@@ -4,9 +4,13 @@ import { QuizScreen } from './components/QuizScreen';
 import { ResultScreen } from './components/ResultScreen';
 import { StartScreen } from './components/StartScreen';
 import { GAME_SYSTEMS, getSystemById } from './data/systems';
-import type { GameSystem, Question, QuizAnswerRecord } from './types/quiz';
+import type {
+  ExamTier,
+  GameSystem,
+  Question,
+  QuizAnswerRecord,
+} from './types/quiz';
 import {
-  ALL_QUESTIONS_LABEL,
   EXAM_TIER_LABELS,
   selectQuestions,
   selectTierExamQuestions,
@@ -23,6 +27,8 @@ import { parseExamUrl } from './utils/urlConfig';
 
 interface ExamSession {
   runId: number;
+  mode: 'tier' | 'topic';
+  tier?: ExamTier;
   system: GameSystem;
   questions: Question[];
   label: string;
@@ -41,6 +47,7 @@ function createExamSession(
     const topic = system.topics.find((t) => t.id === route.topicId);
     return {
       runId,
+      mode: 'topic',
       system,
       questions: selectQuestions(system, [route.topicId], true),
       label: topic?.title ?? route.topicId,
@@ -50,25 +57,11 @@ function createExamSession(
       isFinished: false,
     };
   }
-  if (route.mode === 'all') {
-    return {
-      runId,
-      system,
-      questions: selectQuestions(
-        system,
-        system.topics.map((t) => t.id),
-        true,
-      ),
-      label: ALL_QUESTIONS_LABEL,
-      showTopicPill: true,
-      instantFeedback: false,
-      answers: [],
-      isFinished: false,
-    };
-  }
   const tier = route.tier ?? 'basic';
   return {
     runId,
+    mode: 'tier',
+    tier,
     system,
     questions: selectTierExamQuestions(system, tier),
     label: EXAM_TIER_LABELS[tier],
@@ -280,13 +273,6 @@ export function App() {
                 tier,
               })
             }
-            onStartAllQuestions={() =>
-              navigateTo({
-                view: 'exam',
-                systemId: currentSystem.id,
-                mode: 'all',
-              })
-            }
             onStartTopic={(topicId) =>
               navigateTo({
                 view: 'exam',
@@ -317,11 +303,32 @@ export function App() {
             system={examSession.system}
             questions={examSession.questions}
             answers={examSession.answers}
+            mode={examSession.mode}
+            tier={examSession.tier}
             playerName={playerName}
             tableName={activeTableName}
             examLabel={examSession.label}
             onPlayerNameChange={setPlayerName}
             onRetry={handleRetry}
+            onStartTopic={(topicId) =>
+              navigateTo({
+                view: 'exam',
+                systemId: examSession.system.id,
+                mode: 'topic',
+                topicId,
+              })
+            }
+            onStartTierExam={(nextTier) =>
+              navigateTo({
+                view: 'exam',
+                systemId: examSession.system.id,
+                mode: 'tier',
+                tier: nextTier,
+              })
+            }
+            onBackToGame={() =>
+              navigateTo({ view: 'game', systemId: examSession.system.id })
+            }
           />
         )}
       </main>

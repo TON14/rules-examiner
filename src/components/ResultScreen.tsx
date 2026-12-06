@@ -1,42 +1,78 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { GameSystem, Question, QuizAnswerRecord } from '../types/quiz';
+import type {
+  ExamTier,
+  GameSystem,
+  Question,
+  QuizAnswerRecord,
+} from '../types/quiz';
 import {
   downloadPermitPng,
   sharePermit,
   type SharePermitResult,
 } from '../utils/certificate';
-import { evaluateQuiz } from '../utils/quizLogic';
+import {
+  EXAM_TIER_TITLES,
+  evaluateQuiz,
+  getNextTier,
+} from '../utils/quizLogic';
 
 interface ResultScreenProps {
   system: GameSystem;
   questions: Question[];
   answers: QuizAnswerRecord[];
+  mode: 'tier' | 'topic';
+  tier?: ExamTier;
   playerName: string;
   tableName: string;
   examLabel?: string;
   onPlayerNameChange: (value: string) => void;
   onRetry: () => void;
+  onStartTopic: (topicId: string) => void;
+  onStartTierExam: (tier: ExamTier) => void;
+  onBackToGame: () => void;
 }
 
 export function ResultScreen({
   system,
   questions,
   answers,
+  mode,
+  tier,
   playerName,
   tableName,
   examLabel,
   onPlayerNameChange,
   onRetry,
+  onStartTopic,
+  onStartTierExam,
+  onBackToGame,
 }: ResultScreenProps) {
   const evaluation = useMemo(
-    () => evaluateQuiz(system, questions, answers),
-    [system, questions, answers],
+    () => evaluateQuiz(system, questions, answers, mode === 'tier' ? tier : undefined),
+    [system, questions, answers, mode, tier],
   );
+
+  const mistakes = useMemo(() => {
+    const answerById = new Map(answers.map((a) => [a.questionId, a]));
+    return questions
+      .map((question) => {
+        const record = answerById.get(question.id);
+        if (!record || record.isCorrect) {
+          return null;
+        }
+        return {
+          question,
+          chosenText: question.options[record.selectedIndex] ?? '—',
+          correctText: question.options[question.correctIndex],
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [questions, answers]);
 
   const [pngSaved, setPngSaved] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
-  const [showMistakes, setShowMistakes] = useState(
-    () => evaluation.verdict.tone === 'fail',
+  const [showMistakes, setShowMistakes] = useState(() =>
+    mode === 'topic' ? mistakes.length > 0 : evaluation.verdict.tone === 'fail',
   );
   const savedTimerRef = useRef<number | null>(null);
   const shareTimerRef = useRef<number | null>(null);
@@ -55,23 +91,6 @@ export function ResultScreen({
       }
     };
   }, []);
-
-  const mistakes = useMemo(() => {
-    const answerById = new Map(answers.map((a) => [a.questionId, a]));
-    return questions
-      .map((question) => {
-        const record = answerById.get(question.id);
-        if (!record || record.isCorrect) {
-          return null;
-        }
-        return {
-          question,
-          chosenText: question.options[record.selectedIndex] ?? '—',
-          correctText: question.options[question.correctIndex],
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null);
-  }, [questions, answers]);
 
   const dateText = useMemo(
     () =>
@@ -142,8 +161,117 @@ export function ResultScreen({
     }
   };
 
+  const mistakesSection =
+    mistakes.length > 0 ? (
+      <div className="mistakes-section">
+        <button
+          type="button"
+          className="mistakes-toggle-btn"
+          aria-expanded={showMistakes}
+          onClick={() => setShowMistakes((prev) => !prev)}
+        >
+          <span>{showMistakes ? '▾' : '▸'}</span>
+          <span>Разбор ошибок ({mistakes.length})</span>
+        </button>
+
+        {showMistakes && (
+          <>
+            <div className="mistake-list">
+              {mistakes.map(({ question, chosenText, correctText }) => (
+                <article key={question.id} className="mistake-item">
+                  {question.scenario && (
+                    <p className="mistake-scenario">{question.scenario}</p>
+                  )}
+                  <p className="mistake-question">{question.question}</p>
+                  <div className="mistake-answers">
+                    <p className="mistake-answer-row mistake-wrong">
+                      <span aria-hidden="true">✕</span>
+                      <span>{chosenText}</span>
+                    </p>
+                    <p className="mistake-answer-row mistake-right">
+                      <span aria-hidden="true">✓</span>
+                      <span>{correctText}</span>
+                    </p>
+                  </div>
+                  <p className="mistake-explanation">{question.explanation}</p>
+                </article>
+              ))}
+            </div>
+
+            {mistakes.length >= 4 && (
+              <div className="mistakes-footer-action">
+                <button type="button" className="btn btn-primary" onClick={onRetry}>
+                  Пройти ещё раз
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    ) : null;
+
+  if (mode === 'topic') {
+    const isTopicMastered = evaluation.percent >= 80;
+    return (
+      <section className="result-view" aria-label="Итоги тренировки">
+        <div className="exam-card training-result-card">
+          <p className="training-result-eyebrow">
+            Тренировка · {examLabel ?? system.name}
+          </p>
+          <div className="score-row">
+            <span className={`score-big ${evaluation.verdict.tone}`}>
+              {evaluation.correctCount}/{evaluation.totalCount} ({evaluation.percent}%)
+            </span>
+            <h1
+              ref={verdictHeadingRef}
+              className="verdict-title"
+              tabIndex={-1}
+            >
+              {isTopicMastered
+                ? 'Тема усвоена'
+                : 'Есть пробелы — разберите ошибки'}
+            </h1>
+          </div>
+        </div>
+
+        <div className="actions-row training-actions-row">
+          {isTopicMastered ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onBackToGame}
+              >
+                К выбору режима
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={onRetry}>
+                Пройти ещё раз
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-primary" onClick={onRetry}>
+                Пройти ещё раз
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={onBackToGame}
+              >
+                К выбору режима
+              </button>
+            </>
+          )}
+        </div>
+
+        {mistakesSection}
+      </section>
+    );
+  }
+
   const isFail = evaluation.verdict.tone === 'fail';
   const scopeTitle = examLabel ? `${system.name} · ${examLabel}` : system.name;
+  const nextTier = !isFail && tier ? getNextTier(system, tier) : null;
 
   return (
     <section className="result-view" aria-label="Результаты экзамена">
@@ -187,24 +315,42 @@ export function ResultScreen({
             </div>
           </div>
 
+          {evaluation.downgradedByZeroTopic &&
+            evaluation.zeroTopicTitles.length > 0 && (
+              <p className="blind-spot-note">
+                Снижено до условного допуска: 0% в разделе «
+                {evaluation.zeroTopicTitles.join('», «')}».
+              </p>
+            )}
+
           {evaluation.topicScores.length > 1 && (
             <div className="topic-bars">
-              {evaluation.topicScores.map((topic) => (
-                <div key={topic.topicId}>
-                  <div className="topic-bar-head">
-                    <span>{topic.title}</span>
-                    <span>
-                      {topic.correct}/{topic.total}
-                    </span>
-                  </div>
-                  <div className="topic-bar-track">
-                    <div
-                      className={`topic-bar-fill ${topic.tone}`}
-                      style={{ width: `${topic.percent}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+              {evaluation.topicScores.map((topic) => {
+                const isWeak = topic.tone !== 'pass';
+                return (
+                  <button
+                    key={topic.topicId}
+                    type="button"
+                    className={`topic-bar-btn${isWeak ? ' is-weak' : ''}`}
+                    title={`Тренировать: ${topic.title}`}
+                    onClick={() => onStartTopic(topic.topicId)}
+                  >
+                    <div className="topic-bar-head">
+                      <span>{topic.title}</span>
+                      <span>
+                        {topic.correct}/{topic.total}
+                        {isWeak ? ' →' : ''}
+                      </span>
+                    </div>
+                    <div className="topic-bar-track">
+                      <div
+                        className={`topic-bar-fill ${topic.tone}`}
+                        style={{ width: `${topic.percent}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -254,57 +400,17 @@ export function ResultScreen({
         )}
       </div>
 
-      {mistakes.length > 0 && (
-        <div className="mistakes-section">
-          <button
-            type="button"
-            className="mistakes-toggle-btn"
-            aria-expanded={showMistakes}
-            onClick={() => setShowMistakes((prev) => !prev)}
-          >
-            <span>{showMistakes ? '▾' : '▸'}</span>
-            <span>Разбор ошибок ({mistakes.length})</span>
-          </button>
-
-          {showMistakes && (
-            <>
-              <div className="mistake-list">
-                {mistakes.map(({ question, chosenText, correctText }) => (
-                  <article key={question.id} className="mistake-item">
-                    {question.scenario && (
-                      <p className="mistake-scenario">{question.scenario}</p>
-                    )}
-                    <p className="mistake-question">{question.question}</p>
-                    <div className="mistake-answers">
-                      <p className="mistake-answer-row mistake-wrong">
-                        <span aria-hidden="true">✕</span>
-                        <span>{chosenText}</span>
-                      </p>
-                      <p className="mistake-answer-row mistake-right">
-                        <span aria-hidden="true">✓</span>
-                        <span>{correctText}</span>
-                      </p>
-                    </div>
-                    <p className="mistake-explanation">{question.explanation}</p>
-                  </article>
-                ))}
-              </div>
-
-              {mistakes.length >= 4 && (
-                <div className="mistakes-footer-action">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={onRetry}
-                  >
-                    Пройти ещё раз
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+      {nextTier && (
+        <button
+          type="button"
+          className="next-tier-btn"
+          onClick={() => onStartTierExam(nextTier)}
+        >
+          Следующий уровень: {EXAM_TIER_TITLES[nextTier]} →
+        </button>
       )}
+
+      {mistakesSection}
     </section>
   );
 }

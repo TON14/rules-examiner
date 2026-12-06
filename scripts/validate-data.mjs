@@ -96,6 +96,7 @@ for (const file of files) {
   }
 
   const questionIds = new Set();
+  const topicQuestionCounts = new Map([...topicIds].map((id) => [id, 0]));
   for (const q of data.questions) {
     if (typeof q.id !== 'string' || q.id.trim() === '') {
       fail(file, 'У вопроса отсутствует строковый "id".');
@@ -108,8 +109,13 @@ for (const file of files) {
 
     if (!topicIds.has(q.topicId)) {
       fail(file, `Вопрос "${q.id}" ссылается на неизвестный topicId "${q.topicId}".`);
+    } else {
+      topicQuestionCounts.set(q.topicId, (topicQuestionCounts.get(q.topicId) ?? 0) + 1);
     }
-    if (!['basic', 'intermediate', 'advanced'].includes(q.difficulty)) {
+    if (
+      q.difficulty !== undefined &&
+      !['basic', 'intermediate', 'advanced'].includes(q.difficulty)
+    ) {
       fail(file, `Вопрос "${q.id}" имеет некорректный difficulty "${q.difficulty}".`);
     }
     for (const f of ['scenario', 'question', 'explanation', 'ruleRef']) {
@@ -130,6 +136,12 @@ for (const file of files) {
       fail(file, `Вопрос "${q.id}": "correctIndex" должен быть целым числом от 0 до 3.`);
     }
     totalQuestions += 1;
+  }
+
+  for (const [topicId, count] of topicQuestionCounts.entries()) {
+    if (count === 0) {
+      fail(file, `Раздел "${topicId}" не содержит ни одного вопроса.`);
+    }
   }
 
   console.log(`OK: ${file} — тем: ${data.topics.length}, вопросов: ${data.questions.length}`);

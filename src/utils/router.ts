@@ -7,7 +7,7 @@ export type AppRoute =
   | {
       view: 'exam';
       systemId: string;
-      mode: 'tier' | 'all' | 'topic';
+      mode: 'tier' | 'topic';
       tier?: ExamTier;
       topicId?: string;
     };
@@ -53,13 +53,9 @@ export function parseRoute(hash: string, search: string): AppRoute {
     return { view: 'exam', systemId: system.id, mode: 'tier', tier: third };
   }
 
-  // Legacy route alias kept compatible
-  if (second === 'full') {
+  // Legacy route aliases kept compatible
+  if (second === 'full' || second === 'all') {
     return { view: 'exam', systemId: system.id, mode: 'tier', tier: 'advanced' };
-  }
-
-  if (second === 'all') {
-    return { view: 'exam', systemId: system.id, mode: 'all' };
   }
 
   if (system.topics.some((t) => t.id === second)) {
@@ -79,9 +75,6 @@ export function routeToHash(route: AppRoute): string {
       if (route.mode === 'tier') {
         const tier: ExamTier = route.tier ?? 'basic';
         return `#/${encodeURIComponent(route.systemId)}/level/${tier}`;
-      }
-      if (route.mode === 'all') {
-        return `#/${encodeURIComponent(route.systemId)}/all`;
       }
       return `#/${encodeURIComponent(route.systemId)}/${encodeURIComponent(route.topicId ?? '')}`;
   }

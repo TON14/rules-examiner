@@ -10,7 +10,7 @@ export interface TopicMeta {
 export interface Question {
   id: string;
   topicId: string;
-  difficulty: ExamTier;
+  difficulty?: ExamTier;
   scenario: string;
   question: string;
   options: string[];

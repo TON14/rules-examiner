@@ -7,8 +7,6 @@ import type {
   VerdictTier,
 } from '../types/quiz';
 
-export const ALL_QUESTIONS_LABEL = 'Марафон (все вопросы)';
-
 export const EXAM_TIERS: ExamTier[] = ['basic', 'intermediate', 'advanced'];
 
 export const EXAM_TIER_TITLES: Record<ExamTier, string> = {
@@ -23,16 +21,22 @@ export const EXAM_TIER_LABELS: Record<ExamTier, string> = {
   advanced: 'Высокий уровень',
 };
 
+export const TIER_TARGET_QUESTIONS: Record<ExamTier, number> = {
+  basic: 10,
+  intermediate: 15,
+  advanced: 20,
+};
+
+export const EXAM_TIER_PASS_STAMPS: Record<ExamTier, string> = {
+  basic: 'БАЗОВЫЙ ДОПУСК',
+  intermediate: 'СРЕДНИЙ ДОПУСК',
+  advanced: 'ВЫСОКИЙ ДОПУСК',
+};
+
 const TIER_RANK: Record<ExamTier, number> = {
   basic: 0,
   intermediate: 1,
   advanced: 2,
-};
-
-const TIER_DIFFICULTY_PRIORITY: Record<ExamTier, ExamTier[]> = {
-  basic: ['basic', 'intermediate', 'advanced'],
-  intermediate: ['intermediate', 'basic', 'advanced'],
-  advanced: ['advanced', 'intermediate', 'basic'],
 };
 
 export interface TopicScore {
@@ -51,6 +55,7 @@ export interface QuizEvaluation {
   verdict: VerdictTier;
   topicScores: TopicScore[];
   downgradedByZeroTopic: boolean;
+  zeroTopicTitles: string[];
 }
 
 export function formatRussianQuestions(count: number): string {
@@ -120,57 +125,183 @@ export function getTopicsForTier(system: GameSystem, tier: ExamTier): TopicMeta[
   return system.topics.filter((topic) => TIER_RANK[topic.tier] <= maxRank);
 }
 
-export function getTierTopicQuota(examTier: ExamTier, topicTier: ExamTier): number {
+function getTopicWeightForExam(examTier: ExamTier, topicTier: ExamTier): number {
   if (examTier === 'basic') {
-    return topicTier === 'basic' ? 6 : 0;
+    return 1;
   }
   if (examTier === 'intermediate') {
-    if (topicTier === 'basic') {
-      return 3;
-    }
-    return topicTier === 'intermediate' ? 5 : 0;
+    return topicTier === 'intermediate' ? 2 : 1;
   }
-  return 3;
+  return topicTier === 'advanced' ? 1.5 : 1;
+}
+
+export function allocateTierQuotas(
+  system: GameSystem,
+  tier: ExamTier,
+  randomizeTieBreak = false,
+): Map<string, number> {
+  const availableByTopic = new Map<string, number>();
+  for (const q of system.questions) {
+    availableByTopic.set(q.topicId, (availableByTopic.get(q.topicId) ?? 0) + 1);
+  }
+
+  const eligibleTopics = getTopicsForTier(system, tier).filter(
+    (topic) => (availableByTopic.get(topic.id) ?? 0) > 0,
+  );
+  if (eligibleTopics.length === 0) {
+    return new Map();
+  }
+
+  const totalAvailable = eligibleTopics.reduce(
+    (sum, topic) => sum + (availableByTopic.get(topic.id) ?? 0),
+    0,
+  );
+  const target = Math.min(
+    totalAvailable,
+    Math.max(TIER_TARGET_QUESTIONS[tier], eligibleTopics.length),
+  );
+
+  const fixed = new Map<string, number>();
+  let active = eligibleTopics.map((topic, index) => ({
+    topic,
+    index,
+    available: availableByTopic.get(topic.id) ?? 0,
+    weight: getTopicWeightForExam(tier, topic.tier),
+    tieRand: randomizeTieBreak ? Math.random() : 0,
+  }));
+  let budget = target;
+
+  while (active.length > 0) {
+    const sumW = active.reduce((sum, entry) => sum + entry.weight, 0);
+    if (sumW <= 0) {
+      break;
+    }
+
+    const nextActive: typeof active = [];
+    let clampedAny = false;
+
+    for (const entry of active) {
+      const ideal = (budget * entry.weight) / sumW;
+      if (ideal < 1) {
+        const val = Math.min(1, entry.available);
+        fixed.set(entry.topic.id, val);
+        budget -= val;
+        clampedAny = true;
+      } else if (ideal > entry.available) {
+        fixed.set(entry.topic.id, entry.available);
+        budget -= entry.available;
+        clampedAny = true;
+      } else {
+        nextActive.push(entry);
+      }
+    }
+
+    active = nextActive;
+    if (!clampedAny) {
+      break;
+    }
+  }
+
+  if (active.length > 0 && budget > 0) {
+    const sumW = active.reduce((sum, entry) => sum + entry.weight, 0);
+    const remainders = active.map((entry) => {
+      const ideal = sumW > 0 ? (budget * entry.weight) / sumW : 0;
+      const floor = Math.min(entry.available, Math.floor(ideal));
+      fixed.set(entry.topic.id, floor);
+      return {
+        entry,
+        floor,
+        rem: ideal - floor,
+      };
+    });
+
+    let leftover = budget - remainders.reduce((sum, item) => sum + item.floor, 0);
+    const prioritized = [...remainders].sort((a, b) => {
+      const remDiff = b.rem - a.rem;
+      if (Math.abs(remDiff) > 1e-9) {
+        return remDiff;
+      }
+      const focusDiff =
+        (b.entry.topic.tier === tier ? 1 : 0) -
+        (a.entry.topic.tier === tier ? 1 : 0);
+      if (focusDiff !== 0) {
+        return focusDiff;
+      }
+      if (randomizeTieBreak && b.entry.tieRand !== a.entry.tieRand) {
+        return b.entry.tieRand - a.entry.tieRand;
+      }
+      return a.entry.index - b.entry.index;
+    });
+
+    for (const item of prioritized) {
+      if (leftover <= 0) {
+        break;
+      }
+      const current = fixed.get(item.entry.topic.id) ?? 0;
+      if (current < item.entry.available) {
+        fixed.set(item.entry.topic.id, current + 1);
+        leftover -= 1;
+      }
+    }
+  }
+
+  const orderedResult = new Map<string, number>();
+  for (const topic of eligibleTopics) {
+    orderedResult.set(topic.id, fixed.get(topic.id) ?? 0);
+  }
+  return orderedResult;
 }
 
 export function getTierExamQuestionCount(system: GameSystem, tier: ExamTier): number {
-  const eligibleTopics = getTopicsForTier(system, tier);
-  return eligibleTopics.reduce((sum, topic) => {
-    const countInTopic = system.questions.filter(
-      (q) => q.topicId === topic.id,
-    ).length;
-    const quota = getTierTopicQuota(tier, topic.tier);
-    return sum + Math.min(countInTopic, quota);
-  }, 0);
+  const quotas = allocateTierQuotas(system, tier, false);
+  let sum = 0;
+  for (const count of quotas.values()) {
+    sum += count;
+  }
+  return sum;
 }
 
 export function selectTierExamQuestions(
   system: GameSystem,
   tier: ExamTier,
 ): Question[] {
-  const eligibleTopics = getTopicsForTier(system, tier);
-  const priority = TIER_DIFFICULTY_PRIORITY[tier];
+  const quotas = allocateTierQuotas(system, tier, true);
   const picked: Question[] = [];
 
-  for (const topic of eligibleTopics) {
-    const quota = getTierTopicQuota(tier, topic.tier);
+  for (const [topicId, quota] of quotas.entries()) {
     if (quota <= 0) {
       continue;
     }
-    const inTopic = system.questions.filter((q) => q.topicId === topic.id);
-    const chosen: Question[] = [];
-
-    for (const diff of priority) {
-      if (chosen.length >= quota) {
-        break;
-      }
-      const bucket = shuffleArray(inTopic.filter((q) => q.difficulty === diff));
-      chosen.push(...bucket.slice(0, quota - chosen.length));
-    }
-    picked.push(...chosen);
+    const inTopic = system.questions.filter((q) => q.topicId === topicId);
+    picked.push(...shuffleArray(inTopic).slice(0, quota));
   }
 
   return shuffleArray(picked).map(shuffleQuestionOptions);
+}
+
+export function getNextTier(
+  system: GameSystem,
+  currentTier: ExamTier,
+): ExamTier | null {
+  const currentIdx = EXAM_TIERS.indexOf(currentTier);
+  if (currentIdx === -1) {
+    return null;
+  }
+  const countsByTopic = new Map<string, number>();
+  for (const q of system.questions) {
+    countsByTopic.set(q.topicId, (countsByTopic.get(q.topicId) ?? 0) + 1);
+  }
+  for (let i = currentIdx + 1; i < EXAM_TIERS.length; i += 1) {
+    const candidate = EXAM_TIERS[i];
+    const hasQuestions = system.topics.some(
+      (topic) =>
+        topic.tier === candidate && (countsByTopic.get(topic.id) ?? 0) > 0,
+    );
+    if (hasQuestions) {
+      return candidate;
+    }
+  }
+  return null;
 }
 
 export function resolveVerdict(system: GameSystem, percent: number): VerdictTier {
@@ -182,6 +313,7 @@ export function evaluateQuiz(
   system: GameSystem,
   questions: Question[],
   answers: QuizAnswerRecord[],
+  examTier?: ExamTier,
 ): QuizEvaluation {
   const answerMap = new Map<string, QuizAnswerRecord>(
     answers.map((a) => [a.questionId, a]),
@@ -226,16 +358,25 @@ export function evaluateQuiz(
     });
 
   let downgradedByZeroTopic = false;
-  if (
-    topicScores.length > 1 &&
-    verdict.tone === 'pass' &&
-    topicScores.some((topic) => topic.correct === 0)
-  ) {
-    const conditionalTier = system.verdicts.find((v) => v.tone === 'conditional');
-    if (conditionalTier) {
-      verdict = conditionalTier;
-      downgradedByZeroTopic = true;
+  let zeroTopicTitles: string[] = [];
+
+  if (topicScores.length > 1 && verdict.tone === 'pass') {
+    const zeroTopics = topicScores.filter((topic) => topic.correct === 0);
+    if (zeroTopics.length > 0) {
+      const conditionalTier = system.verdicts.find((v) => v.tone === 'conditional');
+      if (conditionalTier) {
+        verdict = conditionalTier;
+        downgradedByZeroTopic = true;
+        zeroTopicTitles = zeroTopics.map((topic) => topic.title);
+      }
     }
+  }
+
+  if (examTier && verdict.tone === 'pass') {
+    verdict = {
+      ...verdict,
+      stamp: EXAM_TIER_PASS_STAMPS[examTier],
+    };
   }
 
   return {
@@ -245,5 +386,6 @@ export function evaluateQuiz(
     verdict,
     topicScores,
     downgradedByZeroTopic,
+    zeroTopicTitles,
   };
 }
