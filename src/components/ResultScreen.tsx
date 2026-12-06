@@ -5,7 +5,7 @@ import {
   sharePermit,
   type SharePermitResult,
 } from '../utils/certificate';
-import { FULL_EXAM_LABEL, evaluateQuiz } from '../utils/quizLogic';
+import { evaluateQuiz } from '../utils/quizLogic';
 
 interface ResultScreenProps {
   system: GameSystem;
@@ -143,10 +143,7 @@ export function ResultScreen({
   };
 
   const isFail = evaluation.verdict.tone === 'fail';
-  const scopeTitle =
-    examLabel && examLabel !== FULL_EXAM_LABEL
-      ? `${system.name} · ${examLabel}`
-      : system.name;
+  const scopeTitle = examLabel ? `${system.name} · ${examLabel}` : system.name;
 
   return (
     <section className="result-view" aria-label="Результаты экзамена">
@@ -160,6 +157,17 @@ export function ResultScreen({
         </div>
 
         <div className="permit-inner">
+          <input
+            id="result-player-name"
+            className="permit-player-input"
+            type="text"
+            aria-label="Имя для удостоверения"
+            placeholder="Впишите имя (необязательно)"
+            value={playerName}
+            onChange={(e) => onPlayerNameChange(e.target.value)}
+            maxLength={42}
+          />
+
           <div className="permit-main-row">
             <div className="score-row">
               <span className={`score-big ${evaluation.verdict.tone}`}>
@@ -199,17 +207,6 @@ export function ResultScreen({
               ))}
             </div>
           )}
-
-          <input
-            id="result-player-name"
-            className="permit-player-input"
-            type="text"
-            aria-label="Имя для удостоверения"
-            placeholder="Впишите имя (необязательно)"
-            value={playerName}
-            onChange={(e) => onPlayerNameChange(e.target.value)}
-            maxLength={42}
-          />
         </div>
       </div>
 

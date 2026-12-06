@@ -5,6 +5,7 @@ interface QuizScreenProps {
   system: GameSystem;
   questions: Question[];
   showTopicPill?: boolean;
+  instantFeedback?: boolean;
   onComplete: (answers: QuizAnswerRecord[]) => void;
   onEmptyBack?: () => void;
 }
@@ -21,6 +22,7 @@ export function QuizScreen({
   system,
   questions,
   showTopicPill = true,
+  instantFeedback = false,
   onComplete,
   onEmptyBack,
 }: QuizScreenProps) {
@@ -30,6 +32,7 @@ export function QuizScreen({
 
   const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const nextBtnRef = useRef<HTMLButtonElement | null>(null);
+  const explanationRef = useRef<HTMLDivElement | null>(null);
 
   const currentQuestion = questions[currentIndex];
   const topicTitle = useMemo(() => {
@@ -55,52 +58,88 @@ export function QuizScreen({
     questionHeadingRef.current?.focus({ preventScroll: true });
   }, [currentIndex]);
 
-  const isAnswered = selectedOption !== null;
+  const hasSelection = selectedOption !== null;
+  const isRevealed = instantFeedback && hasSelection;
   const isLastQuestion = currentIndex === questions.length - 1;
+  const isCorrect =
+    selectedOption !== null &&
+    currentQuestion !== undefined &&
+    selectedOption === currentQuestion.correctIndex;
 
   useEffect(() => {
-    if (!isAnswered) {
+    if (!hasSelection) {
       return;
     }
     const prefersReducedMotion =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    nextBtnRef.current?.scrollIntoView({
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      block: 'nearest',
-    });
-    nextBtnRef.current?.focus({ preventScroll: true });
-  }, [isAnswered]);
+    const behavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+    if (instantFeedback && !isCorrect && explanationRef.current) {
+      explanationRef.current.scrollIntoView({ behavior, block: 'nearest' });
+    } else {
+      nextBtnRef.current?.scrollIntoView({ behavior, block: 'nearest' });
+    }
+    if (instantFeedback) {
+      nextBtnRef.current?.focus({ preventScroll: true });
+    }
+  }, [hasSelection, instantFeedback, isCorrect]);
 
   const handleSelectOption = useCallback(
     (optionIndex: number) => {
-      if (selectedOption !== null || !currentQuestion) {
+      if (!currentQuestion) {
+        return;
+      }
+      if (instantFeedback && selectedOption !== null) {
         return;
       }
       setSelectedOption(optionIndex);
-      setAnswers((prev) => [
-        ...prev,
-        {
-          questionId: currentQuestion.id,
-          selectedIndex: optionIndex,
-          isCorrect: optionIndex === currentQuestion.correctIndex,
-        },
-      ]);
+      if (instantFeedback) {
+        setAnswers((prev) => [
+          ...prev,
+          {
+            questionId: currentQuestion.id,
+            selectedIndex: optionIndex,
+            isCorrect: optionIndex === currentQuestion.correctIndex,
+          },
+        ]);
+      }
     },
-    [selectedOption, currentQuestion],
+    [instantFeedback, selectedOption, currentQuestion],
   );
 
   const handleNext = useCallback(() => {
-    if (selectedOption === null) {
+    if (selectedOption === null || !currentQuestion) {
       return;
     }
+
+    let nextAnswers = answers;
+    if (!instantFeedback) {
+      nextAnswers = [
+        ...answers,
+        {
+          questionId: currentQuestion.id,
+          selectedIndex: selectedOption,
+          isCorrect: selectedOption === currentQuestion.correctIndex,
+        },
+      ];
+      setAnswers(nextAnswers);
+    }
+
     if (isLastQuestion) {
-      onComplete(answers);
+      onComplete(nextAnswers);
       return;
     }
     setCurrentIndex((prev) => prev + 1);
     setSelectedOption(null);
-  }, [selectedOption, isLastQuestion, onComplete, answers]);
+  }, [
+    selectedOption,
+    currentQuestion,
+    answers,
+    instantFeedback,
+    isLastQuestion,
+    onComplete,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -116,7 +155,7 @@ export function QuizScreen({
       }
 
       const keyLower = event.key.toLowerCase();
-      if (selectedOption === null) {
+      if (!instantFeedback || selectedOption === null) {
         let index: number | undefined;
         if (['1', '2', '3', '4'].includes(keyLower)) {
           index = Number(keyLower) - 1;
@@ -130,8 +169,11 @@ export function QuizScreen({
         ) {
           event.preventDefault();
           handleSelectOption(index);
+          return;
         }
-      } else if (event.key === 'Enter') {
+      }
+
+      if (event.key === 'Enter' && selectedOption !== null) {
         if (target?.closest('button, a')) {
           return;
         }
@@ -142,7 +184,7 @@ export function QuizScreen({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedOption, currentQuestion, handleSelectOption, handleNext]);
+  }, [selectedOption, currentQuestion, instantFeedback, handleSelectOption, handleNext]);
 
   if (!currentQuestion) {
     return (
@@ -160,17 +202,15 @@ export function QuizScreen({
   const progressPercent = Math.max(
     4,
     Math.round(
-      ((currentIndex + (isAnswered ? 1 : 0.35)) / questions.length) * 100,
+      ((currentIndex + (hasSelection ? 1 : 0.35)) / questions.length) * 100,
     ),
   );
-
-  const isCorrect =
-    selectedOption !== null && selectedOption === currentQuestion.correctIndex;
+  const useSegments = questions.length <= 20;
 
   return (
     <div className="quiz-view">
       <div className="sr-only" aria-live="polite">
-        {isAnswered
+        {isRevealed
           ? `${isCorrect ? 'Верно.' : 'Ошибка.'} ${currentQuestion.explanation}`
           : ''}
       </div>
@@ -183,17 +223,49 @@ export function QuizScreen({
           {showTopicPill && <span className="topic-pill">{topicTitle}</span>}
         </div>
 
-        <div
-          className="progress-track"
-          role="progressbar"
-          aria-label="Прогресс экзамена"
-          aria-valuenow={progressPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuetext={`${currentIndex + 1} из ${questions.length}`}
-        >
-          <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
-        </div>
+        {useSegments ? (
+          <div
+            className="progress-segments"
+            role="progressbar"
+            aria-label="Прогресс экзамена"
+            aria-valuenow={progressPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuetext={`${currentIndex + 1} из ${questions.length}`}
+          >
+            {questions.map((q, idx) => {
+              let segClass = 'progress-segment';
+              if (idx < currentIndex) {
+                if (instantFeedback) {
+                  segClass += answers[idx]?.isCorrect ? ' is-correct' : ' is-wrong';
+                } else {
+                  segClass += ' is-done';
+                }
+              } else if (idx === currentIndex) {
+                if (isRevealed) {
+                  segClass += isCorrect ? ' is-correct' : ' is-wrong';
+                } else if (hasSelection) {
+                  segClass += ' is-done';
+                } else {
+                  segClass += ' is-current';
+                }
+              }
+              return <span key={q.id} className={segClass} />;
+            })}
+          </div>
+        ) : (
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-label="Прогресс экзамена"
+            aria-valuenow={progressPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuetext={`${currentIndex + 1} из ${questions.length}`}
+          >
+            <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
+          </div>
+        )}
 
         {currentQuestion.scenario && (
           <div className="scenario-box">{currentQuestion.scenario}</div>
@@ -211,7 +283,7 @@ export function QuizScreen({
           {currentQuestion.options.map((optionText, index) => {
             let className = 'option-btn';
             let statusMark: string | null = null;
-            if (isAnswered) {
+            if (isRevealed) {
               if (index === currentQuestion.correctIndex) {
                 className += ' correct';
                 statusMark = '✓';
@@ -221,6 +293,8 @@ export function QuizScreen({
               } else {
                 className += ' dimmed';
               }
+            } else if (index === selectedOption) {
+              className += ' selected';
             }
 
             return (
@@ -228,7 +302,8 @@ export function QuizScreen({
                 key={index}
                 type="button"
                 className={className}
-                disabled={isAnswered}
+                disabled={isRevealed}
+                aria-pressed={!isRevealed ? index === selectedOption : undefined}
                 onClick={() => handleSelectOption(index)}
               >
                 <span className="option-letter">{OPTION_LETTERS[index]}</span>
@@ -244,7 +319,7 @@ export function QuizScreen({
         </div>
       </section>
 
-      {isAnswered && (
+      {hasSelection && (
         <>
           <div className="quiz-next-row">
             <button
@@ -257,14 +332,17 @@ export function QuizScreen({
             </button>
           </div>
 
-          <div
-            className={`explanation-box ${isCorrect ? 'is-correct' : 'is-wrong'}`}
-          >
-            <p className="explanation-status">
-              <span>{isCorrect ? '✓ Верно' : '✕ Ошибка'}</span>
-            </p>
-            <p className="explanation-text">{currentQuestion.explanation}</p>
-          </div>
+          {isRevealed && (
+            <div
+              ref={explanationRef}
+              className={`explanation-box ${isCorrect ? 'is-correct' : 'is-wrong'}`}
+            >
+              <p className="explanation-status">
+                <span>{isCorrect ? '✓ Верно' : '✕ Ошибка'}</span>
+              </p>
+              <p className="explanation-text">{currentQuestion.explanation}</p>
+            </div>
+          )}
         </>
       )}
     </div>

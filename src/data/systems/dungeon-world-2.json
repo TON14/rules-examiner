@@ -11,32 +11,38 @@
     {
       "id": "core",
       "title": "Основы, 3d6 и прогресс",
-      "description": "Пороги 2d6, преимущество/помеха (adv/dis), 5 характеристик, Origins и 5 XP на уровень."
+      "description": "Пороги 2d6, преимущество/помеха (adv/dis), 5 характеристик, Origins и 5 XP на уровень.",
+      "tier": "basic"
     },
     {
       "id": "conditions",
       "title": "Состояния и смерть",
-      "description": "Привязка Состояний к характеристикам, Locked Conditions, Reach Your Limit и Face Death."
+      "description": "Привязка Состояний к характеристикам, Locked Conditions, Reach Your Limit и Face Death.",
+      "tier": "intermediate"
     },
     {
       "id": "combat",
       "title": "Бой, броня и щиты",
-      "description": "Trade Blows, теги #precise и #piercing, требования Силы к броне и разовое срабатывание Щита."
+      "description": "Trade Blows, теги #precise и #piercing, требования Силы к броне и разовое срабатывание Щита.",
+      "tier": "basic"
     },
     {
       "id": "moves_magic",
       "title": "Ходы, тайны и магия",
-      "description": "Aid a PC, Spout Lore без INT, Unearth Secrets, Sense Motive, Magnitude (mag) и Ритуалы."
+      "description": "Aid a PC, Spout Lore без INT, Unearth Secrets, Sense Motive, Magnitude (mag) и Ритуалы.",
+      "tier": "intermediate"
     },
     {
       "id": "camp_wealth",
       "title": "Лагерь, отдых и богатство",
-      "description": "Make Camp (раз за сессию), Enjoy Downtime, абстрактный Wealth и пополнение снаряжения."
+      "description": "Make Camp (раз за сессию), Enjoy Downtime, абстрактный Wealth и пополнение снаряжения.",
+      "tier": "advanced"
     },
     {
       "id": "bonds_struggle",
       "title": "Связи, Глубина и Борьба",
-      "description": "Relationships и Depth 0–3, Forge a Bond, Struggle и ход Reveal Your Struggle."
+      "description": "Relationships и Depth 0–3, Forge a Bond, Struggle и ход Reveal Your Struggle.",
+      "tier": "advanced"
     }
   ],
   "verdicts": [
@@ -146,7 +152,7 @@
     {
       "id": "dw2-18",
       "topicId": "core",
-      "difficulty": "basic",
+      "difficulty": "intermediate",
       "scenario": "Воин с отмеченным Состоянием Exhausted (Помеха на STR) взбирается на обрыв и бросает кубики с Помехой (dis); на 3d6 выпадают значения 6, 4 и 2.",
       "question": "Какие кости идут в зачёт при броске с Помехой (dis) в Dungeon World 2?",
       "options": [
@@ -162,7 +168,7 @@
     {
       "id": "dw2-19",
       "topicId": "core",
-      "difficulty": "basic",
+      "difficulty": "advanced",
       "scenario": "При создании персонажа в Dungeon World 2 вы заполняете раздел «Origins» (Происхождение).",
       "question": "Что задаётся в разделе Origins и даёт ли он механические расовые ходы как в первой редакции?",
       "options": [
@@ -178,7 +184,7 @@
     {
       "id": "dw2-20",
       "topicId": "core",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Ваш герой провёл удачную вылазку: дважды выбросил 6- на бросках и ответил «Да» на три итоговых вопроса сессии.",
       "question": "Как изменится ваш прогресс с фиксированной шкалой в 5 XP, если до начала этой вылазки у вас уже было 2 XP?",
       "options": [
@@ -210,7 +216,7 @@
     {
       "id": "dw2-06",
       "topicId": "conditions",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Четыре Состояния на вашем листе уже отмечены, и в результате осложнения вам приходится отметить пятое — последнее.",
       "question": "Что происходит при срабатывании хода «Reach Your Limit» (Достигнуть предела)?",
       "options": [
@@ -274,7 +280,7 @@
     {
       "id": "dw2-23",
       "topicId": "conditions",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Ваш герой упал в состоянии Беспомощного (Helpless, 0 ОЗ), но Жрец успел вытащить его из-под удара и восстановить 4 ОЗ.",
       "question": "Какая обязательная цена сопровождает спасение и лечение персонажа из состояния 0 ОЗ (Helpless)?",
       "options": [
@@ -306,7 +312,7 @@
     {
       "id": "dw2-25",
       "topicId": "conditions",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "По ходу осложнения или эффекта герою требуется отметить Состояние «Angry», но Angry на его листе уже отмечено (или заблокировано).",
       "question": "Что происходит, если требуется отметить Состояние, которое у персонажа уже отмечено или заблокировано?",
       "options": [
@@ -402,7 +408,7 @@
     {
       "id": "dw2-28",
       "topicId": "combat",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Рыцарь в латах (Броня 3) со Щитом попадает под арбалетный болт с тегом #piercing (бронебойный) и 5 урона.",
       "question": "Как взаимодействуют тег #piercing, Броня и Щит в Dungeon World 2?",
       "options": [
@@ -418,7 +424,7 @@
     {
       "id": "dw2-29",
       "topicId": "combat",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "На броске «Trade Blows» Воин получает 10+. Он хочет выжать максимум атаки в ущерб защите.",
       "question": "Чем отличается ход «Trade Blows» на 10+ от 7–9?",
       "options": [
@@ -482,7 +488,7 @@
     {
       "id": "dw2-13",
       "topicId": "moves_magic",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Ваш Волшебник с колдовской характеристикой INT +2 пытается сотворить заклинание через «Cast a Spell». Мастер оценивает Масштаб (mag) эффекта.",
       "question": "Как Масштаб (mag) заклинания влияет на бросок «Cast a Spell»?",
       "options": [
@@ -514,7 +520,7 @@
     {
       "id": "dw2-15",
       "topicId": "moves_magic",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Вор тщательно осматривает кабинет алхимика и запускает ход «Unearth Secrets» (+INT).",
       "question": "Какое правило обязательно соблюдается при запуске «Unearth Secrets»?",
       "options": [
@@ -562,7 +568,7 @@
     {
       "id": "dw2-33",
       "topicId": "moves_magic",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Герои готовят масштабный ритуал «Perform a Ritual» с эффектом Масштаба mag 3 у древнего святилища.",
       "question": "Как число mag влияет на требования Ведущего для проведения Ритуала?",
       "options": [
@@ -594,7 +600,7 @@
     {
       "id": "dw2-34",
       "topicId": "camp_wealth",
-      "difficulty": "basic",
+      "difficulty": "intermediate",
       "scenario": "У вашего героя 2 отмеченных Состояния (Angry, Exhausted) и 1 заблокированное (Locked: Frightened). Отряд делает «Make Camp».",
       "question": "Что «Make Camp» НЕ снимает с персонажа?",
       "options": [
@@ -610,7 +616,7 @@
     {
       "id": "dw2-35",
       "topicId": "camp_wealth",
-      "difficulty": "basic",
+      "difficulty": "advanced",
       "scenario": "Герои возвращаются из подземелья в безопасный город, где есть время выдохнуть, подлечиться и отдохнуть.",
       "question": "Какую ключевую возможность даёт отдых в цивилизации (ход «Enjoy Downtime»)?",
       "options": [
@@ -642,7 +648,7 @@
     {
       "id": "dw2-37",
       "topicId": "camp_wealth",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Авантюристы делят добычу после опасного рейда: в одном зале нашли ценный медальон, в другом — тугой мешок серебра, а в сокровищнице — целый сундук драгоценностей.",
       "question": "На сколько повышают Wealth находки разного размаха (мелочь/кошель, мешок или ящик добра, настоящая сокровищница)?",
       "options": [
@@ -722,7 +728,7 @@
     {
       "id": "dw2-42",
       "topicId": "bonds_struggle",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Ваш Следопыт и Воин прошли вместе через огонь и воду, и ваша шкала Depth достигла максимума — 3.",
       "question": "Какой ход срабатывает при заполнении Depth (максимум 3) между двумя героями?",
       "options": [
@@ -770,7 +776,7 @@
     {
       "id": "dw2-45",
       "topicId": "bonds_struggle",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "У вашего героя есть Заблокированное (Locked) Состояние, и у костра во время «Make Camp» он решает искренне открыться союзнику.",
       "question": "Как ход «Reveal Your Struggle» связан с Заблокированными Состояниями?",
       "options": [
@@ -818,7 +824,7 @@
     {
       "id": "dw2-48",
       "topicId": "bonds_struggle",
-      "difficulty": "intermediate",
+      "difficulty": "advanced",
       "scenario": "Мастер перед первой сессией объясняет новичкам, почему в DW2 поощряются разговоры у костра, откровенность и взаимовыручка даже ценой риска.",
       "question": "Какая связка механик в DW2 напрямую вознаграждает сближение и уязвимость между героями?",
       "options": [

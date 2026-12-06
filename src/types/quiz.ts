@@ -1,13 +1,16 @@
+export type ExamTier = 'basic' | 'intermediate' | 'advanced';
+
 export interface TopicMeta {
   id: string;
   title: string;
   description: string;
+  tier: ExamTier;
 }
 
 export interface Question {
   id: string;
   topicId: string;
-  difficulty: 'basic' | 'intermediate';
+  difficulty: ExamTier;
   scenario: string;
   question: string;
   options: string[];

@@ -1,5 +1,5 @@
 import type { GameSystem, VerdictTier } from '../types/quiz';
-import { FULL_EXAM_LABEL, type QuizEvaluation } from './quizLogic';
+import type { QuizEvaluation } from './quizLogic';
 
 export interface PermitParams {
   system: GameSystem;
@@ -163,9 +163,7 @@ function drawCornerAccents(
 }
 
 function resolveHeaderTitle(system: GameSystem, examLabel?: string): string {
-  return examLabel && examLabel !== FULL_EXAM_LABEL
-    ? `${system.name} · ${examLabel}`
-    : system.name;
+  return examLabel ? `${system.name} · ${examLabel}` : system.name;
 }
 
 export async function renderPermitCanvas(

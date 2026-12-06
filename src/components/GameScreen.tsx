@@ -1,22 +1,23 @@
 import { useMemo } from 'react';
-import type { GameSystem } from '../types/quiz';
+import type { ExamTier, GameSystem, TopicMeta } from '../types/quiz';
 import {
   ALL_QUESTIONS_LABEL,
-  FULL_EXAM_LABEL,
+  EXAM_TIERS,
+  EXAM_TIER_TITLES,
   formatRussianQuestions,
-  getFullExamQuestionCount,
+  getTierExamQuestionCount,
 } from '../utils/quizLogic';
 
 interface GameScreenProps {
   system: GameSystem;
-  onStartFullExam: () => void;
+  onStartTierExam: (tier: ExamTier) => void;
   onStartAllQuestions: () => void;
   onStartTopic: (topicId: string) => void;
 }
 
 export function GameScreen({
   system,
-  onStartFullExam,
+  onStartTierExam,
   onStartAllQuestions,
   onStartTopic,
 }: GameScreenProps) {
@@ -28,67 +29,99 @@ export function GameScreen({
     return counts;
   }, [system.questions]);
 
-  const fullExamCount = getFullExamQuestionCount(system);
-  const approxMinutes = Math.max(2, Math.round(fullExamCount / 3));
+  const topicsByTier = useMemo(() => {
+    const grouped = new Map<ExamTier, TopicMeta[]>();
+    for (const tier of EXAM_TIERS) {
+      grouped.set(tier, []);
+    }
+    for (const topic of system.topics) {
+      const list = grouped.get(topic.tier);
+      if (list) {
+        list.push(topic);
+      }
+    }
+    return grouped;
+  }, [system.topics]);
+
+  const highestTierCount = getTierExamQuestionCount(system, 'advanced');
   const totalCount = system.questions.length;
   const approxAllMinutes = Math.max(2, Math.round(totalCount / 3));
-  const hasAllQuestionsMode = totalCount > fullExamCount;
+  const hasAllQuestionsMode = totalCount > highestTierCount;
 
   return (
-    <section className="exam-card game-card" aria-label={`Выбор темы: ${system.name}`}>
+    <section className="exam-card game-card" aria-label={`Выбор режима: ${system.name}`}>
       <div className="game-screen-header">
         {system.coverImage && (
           <div className="game-thumb">
-            <img src={system.coverImage} alt={system.name} />
+            <img src={system.coverImage} alt="" />
           </div>
         )}
         <h1 className="game-screen-title">{system.name}</h1>
       </div>
 
-      <div className="exam-modes-row">
-        <button
-          type="button"
-          className="exam-full-btn"
-          disabled={fullExamCount === 0}
-          onClick={onStartFullExam}
-        >
-          <span className="exam-full-title">{FULL_EXAM_LABEL}</span>
-          <span className="exam-full-meta">
-            {formatRussianQuestions(fullExamCount)} · ~{approxMinutes} мин
-          </span>
-        </button>
+      <div className="tier-sections">
+        {EXAM_TIERS.map((tier) => {
+          const tierTopics = topicsByTier.get(tier) ?? [];
+          if (tierTopics.length === 0) {
+            return null;
+          }
+          const tierExamCount = getTierExamQuestionCount(system, tier);
+          const approxMinutes = Math.max(2, Math.round(tierExamCount / 3));
 
-        {hasAllQuestionsMode && (
-          <button
-            type="button"
-            className="exam-all-btn"
-            onClick={onStartAllQuestions}
-          >
-            <span className="exam-all-title">{ALL_QUESTIONS_LABEL}</span>
-            <span className="exam-all-meta">
-              {formatRussianQuestions(totalCount)} · ~{approxAllMinutes} мин
-            </span>
-          </button>
-        )}
-      </div>
-
-      <div className="topic-picker-grid">
-        {system.topics.map((topic) => {
-          const count = topicCounts.get(topic.id) ?? 0;
           return (
-            <button
-              key={topic.id}
-              type="button"
-              className="topic-card-btn"
-              disabled={count === 0}
-              onClick={() => onStartTopic(topic.id)}
+            <section
+              key={tier}
+              className="tier-section"
+              aria-label={`Уровень: ${EXAM_TIER_TITLES[tier]}`}
             >
-              <span className="topic-card-title">{topic.title}</span>
-              <span className="topic-card-count">{count} вопр.</span>
-            </button>
+              <button
+                type="button"
+                className={`tier-exam-btn tier-${tier}`}
+                disabled={tierExamCount === 0}
+                onClick={() => onStartTierExam(tier)}
+              >
+                <span className="tier-exam-title">
+                  Экзамен: {EXAM_TIER_TITLES[tier]}
+                </span>
+                <span className="tier-exam-meta">
+                  {formatRussianQuestions(tierExamCount)} · ~{approxMinutes} мин
+                </span>
+              </button>
+
+              <div className="topic-picker-grid">
+                {tierTopics.map((topic) => {
+                  const count = topicCounts.get(topic.id) ?? 0;
+                  return (
+                    <button
+                      key={topic.id}
+                      type="button"
+                      className="topic-card-btn"
+                      disabled={count === 0}
+                      onClick={() => onStartTopic(topic.id)}
+                    >
+                      <span className="topic-card-title">{topic.title}</span>
+                      <span className="topic-card-count">{count} вопр.</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           );
         })}
       </div>
+
+      {hasAllQuestionsMode && (
+        <button
+          type="button"
+          className="exam-all-btn"
+          onClick={onStartAllQuestions}
+        >
+          <span className="exam-all-title">{ALL_QUESTIONS_LABEL}</span>
+          <span className="exam-all-meta">
+            {formatRussianQuestions(totalCount)} · ~{approxAllMinutes} мин
+          </span>
+        </button>
+      )}
     </section>
   );
 }

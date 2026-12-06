@@ -63,6 +63,9 @@ for (const file of files) {
     if (typeof topic.description !== 'string' || topic.description.trim() === '') {
       fail(file, `У темы "${topic.id}" отсутствует "description".`);
     }
+    if (!['basic', 'intermediate', 'advanced'].includes(topic.tier)) {
+      fail(file, `У темы "${topic.id}" некорректный "tier": "${topic.tier}".`);
+    }
   }
 
   if (!Array.isArray(data.verdicts) || data.verdicts.length === 0) {
@@ -106,7 +109,7 @@ for (const file of files) {
     if (!topicIds.has(q.topicId)) {
       fail(file, `Вопрос "${q.id}" ссылается на неизвестный topicId "${q.topicId}".`);
     }
-    if (!['basic', 'intermediate'].includes(q.difficulty)) {
+    if (!['basic', 'intermediate', 'advanced'].includes(q.difficulty)) {
       fail(file, `Вопрос "${q.id}" имеет некорректный difficulty "${q.difficulty}".`);
     }
     for (const f of ['scenario', 'question', 'explanation', 'ruleRef']) {

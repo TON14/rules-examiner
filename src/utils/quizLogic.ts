@@ -1,12 +1,39 @@
 import type {
+  ExamTier,
   GameSystem,
   Question,
   QuizAnswerRecord,
+  TopicMeta,
   VerdictTier,
 } from '../types/quiz';
 
-export const FULL_EXAM_LABEL = 'Экзамен на допуск';
 export const ALL_QUESTIONS_LABEL = 'Марафон (все вопросы)';
+
+export const EXAM_TIERS: ExamTier[] = ['basic', 'intermediate', 'advanced'];
+
+export const EXAM_TIER_TITLES: Record<ExamTier, string> = {
+  basic: 'Базовый',
+  intermediate: 'Средний',
+  advanced: 'Высокий',
+};
+
+export const EXAM_TIER_LABELS: Record<ExamTier, string> = {
+  basic: 'Базовый уровень',
+  intermediate: 'Средний уровень',
+  advanced: 'Высокий уровень',
+};
+
+const TIER_RANK: Record<ExamTier, number> = {
+  basic: 0,
+  intermediate: 1,
+  advanced: 2,
+};
+
+const TIER_DIFFICULTY_PRIORITY: Record<ExamTier, ExamTier[]> = {
+  basic: ['basic', 'intermediate', 'advanced'],
+  intermediate: ['intermediate', 'basic', 'advanced'],
+  advanced: ['advanced', 'intermediate', 'basic'],
+};
 
 export interface TopicScore {
   topicId: string;
@@ -23,6 +50,7 @@ export interface QuizEvaluation {
   percent: number;
   verdict: VerdictTier;
   topicScores: TopicScore[];
+  downgradedByZeroTopic: boolean;
 }
 
 export function formatRussianQuestions(count: number): string {
@@ -64,6 +92,16 @@ function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
+export function shuffleQuestionOptions(question: Question): Question {
+  const indexed = question.options.map((text, index) => ({ text, index }));
+  const shuffled = shuffleArray(indexed);
+  return {
+    ...question,
+    options: shuffled.map((item) => item.text),
+    correctIndex: shuffled.findIndex((item) => item.index === question.correctIndex),
+  };
+}
+
 export function selectQuestions(
   system: GameSystem,
   topicIds: string[],
@@ -71,37 +109,68 @@ export function selectQuestions(
 ): Question[] {
   const allowed = new Set(topicIds);
   const filtered = system.questions.filter((q) => allowed.has(q.topicId));
-  return shuffle ? shuffleArray(filtered) : filtered;
+  if (!shuffle) {
+    return filtered;
+  }
+  return shuffleArray(filtered).map(shuffleQuestionOptions);
 }
 
-export function getFullExamQuestionCount(system: GameSystem): number {
-  const perTopic = system.fullExamPerTopic;
-  if (!perTopic || perTopic <= 0) {
-    return system.questions.length;
+export function getTopicsForTier(system: GameSystem, tier: ExamTier): TopicMeta[] {
+  const maxRank = TIER_RANK[tier];
+  return system.topics.filter((topic) => TIER_RANK[topic.tier] <= maxRank);
+}
+
+export function getTierTopicQuota(examTier: ExamTier, topicTier: ExamTier): number {
+  if (examTier === 'basic') {
+    return topicTier === 'basic' ? 6 : 0;
   }
-  return system.topics.reduce((sum, topic) => {
+  if (examTier === 'intermediate') {
+    if (topicTier === 'basic') {
+      return 3;
+    }
+    return topicTier === 'intermediate' ? 5 : 0;
+  }
+  return 3;
+}
+
+export function getTierExamQuestionCount(system: GameSystem, tier: ExamTier): number {
+  const eligibleTopics = getTopicsForTier(system, tier);
+  return eligibleTopics.reduce((sum, topic) => {
     const countInTopic = system.questions.filter(
       (q) => q.topicId === topic.id,
     ).length;
-    return sum + Math.min(countInTopic, perTopic);
+    const quota = getTierTopicQuota(tier, topic.tier);
+    return sum + Math.min(countInTopic, quota);
   }, 0);
 }
 
-export function selectFullExamQuestions(system: GameSystem): Question[] {
-  const perTopic = system.fullExamPerTopic;
-  if (!perTopic || perTopic <= 0) {
-    return selectQuestions(
-      system,
-      system.topics.map((t) => t.id),
-      true,
-    );
-  }
+export function selectTierExamQuestions(
+  system: GameSystem,
+  tier: ExamTier,
+): Question[] {
+  const eligibleTopics = getTopicsForTier(system, tier);
+  const priority = TIER_DIFFICULTY_PRIORITY[tier];
   const picked: Question[] = [];
-  for (const topic of system.topics) {
+
+  for (const topic of eligibleTopics) {
+    const quota = getTierTopicQuota(tier, topic.tier);
+    if (quota <= 0) {
+      continue;
+    }
     const inTopic = system.questions.filter((q) => q.topicId === topic.id);
-    picked.push(...shuffleArray(inTopic).slice(0, perTopic));
+    const chosen: Question[] = [];
+
+    for (const diff of priority) {
+      if (chosen.length >= quota) {
+        break;
+      }
+      const bucket = shuffleArray(inTopic.filter((q) => q.difficulty === diff));
+      chosen.push(...bucket.slice(0, quota - chosen.length));
+    }
+    picked.push(...chosen);
   }
-  return shuffleArray(picked);
+
+  return shuffleArray(picked).map(shuffleQuestionOptions);
 }
 
 export function resolveVerdict(system: GameSystem, percent: number): VerdictTier {
@@ -138,7 +207,7 @@ export function evaluateQuiz(
 
   const totalCount = questions.length;
   const percent = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-  const verdict = resolveVerdict(system, percent);
+  let verdict = resolveVerdict(system, percent);
 
   const topicScores: TopicScore[] = system.topics
     .filter((topic) => byTopic.has(topic.id))
@@ -156,11 +225,25 @@ export function evaluateQuiz(
       };
     });
 
+  let downgradedByZeroTopic = false;
+  if (
+    topicScores.length > 1 &&
+    verdict.tone === 'pass' &&
+    topicScores.some((topic) => topic.correct === 0)
+  ) {
+    const conditionalTier = system.verdicts.find((v) => v.tone === 'conditional');
+    if (conditionalTier) {
+      verdict = conditionalTier;
+      downgradedByZeroTopic = true;
+    }
+  }
+
   return {
     correctCount,
     totalCount,
     percent,
     verdict,
     topicScores,
+    downgradedByZeroTopic,
   };
 }

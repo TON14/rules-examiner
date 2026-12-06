@@ -1,9 +1,16 @@
 import { GAME_SYSTEMS } from '../data/systems';
+import type { ExamTier } from '../types/quiz';
 
 export type AppRoute =
   | { view: 'start' }
   | { view: 'game'; systemId: string }
-  | { view: 'exam'; systemId: string; mode: 'full' | 'all' | 'topic'; topicId?: string };
+  | {
+      view: 'exam';
+      systemId: string;
+      mode: 'tier' | 'all' | 'topic';
+      tier?: ExamTier;
+      topicId?: string;
+    };
 
 function safeDecodeSegment(segment: string): string {
   try {
@@ -11,6 +18,10 @@ function safeDecodeSegment(segment: string): string {
   } catch {
     return segment;
   }
+}
+
+function isExamTier(value: string | undefined): value is ExamTier {
+  return value === 'basic' || value === 'intermediate' || value === 'advanced';
 }
 
 export function parseRoute(hash: string, search: string): AppRoute {
@@ -27,7 +38,7 @@ export function parseRoute(hash: string, search: string): AppRoute {
   }
 
   const segments = cleaned.split('/').map(safeDecodeSegment).filter(Boolean);
-  const [systemId, second] = segments;
+  const [systemId, second, third] = segments;
 
   const system = GAME_SYSTEMS.find((s) => s.id === systemId);
   if (!system) {
@@ -38,8 +49,13 @@ export function parseRoute(hash: string, search: string): AppRoute {
     return { view: 'game', systemId: system.id };
   }
 
+  if (second === 'level' && isExamTier(third)) {
+    return { view: 'exam', systemId: system.id, mode: 'tier', tier: third };
+  }
+
+  // Legacy route alias kept compatible
   if (second === 'full') {
-    return { view: 'exam', systemId: system.id, mode: 'full' };
+    return { view: 'exam', systemId: system.id, mode: 'tier', tier: 'advanced' };
   }
 
   if (second === 'all') {
@@ -60,8 +76,9 @@ export function routeToHash(route: AppRoute): string {
     case 'game':
       return `#/${encodeURIComponent(route.systemId)}`;
     case 'exam':
-      if (route.mode === 'full') {
-        return `#/${encodeURIComponent(route.systemId)}/full`;
+      if (route.mode === 'tier') {
+        const tier: ExamTier = route.tier ?? 'basic';
+        return `#/${encodeURIComponent(route.systemId)}/level/${tier}`;
       }
       if (route.mode === 'all') {
         return `#/${encodeURIComponent(route.systemId)}/all`;

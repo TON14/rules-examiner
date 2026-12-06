@@ -7,9 +7,9 @@ import { GAME_SYSTEMS, getSystemById } from './data/systems';
 import type { GameSystem, Question, QuizAnswerRecord } from './types/quiz';
 import {
   ALL_QUESTIONS_LABEL,
-  FULL_EXAM_LABEL,
-  selectFullExamQuestions,
+  EXAM_TIER_LABELS,
   selectQuestions,
+  selectTierExamQuestions,
 } from './utils/quizLogic';
 import { type AppRoute, navigateTo, parseRoute } from './utils/router';
 import {
@@ -27,6 +27,7 @@ interface ExamSession {
   questions: Question[];
   label: string;
   showTopicPill: boolean;
+  instantFeedback: boolean;
   answers: QuizAnswerRecord[];
   isFinished: boolean;
 }
@@ -44,6 +45,7 @@ function createExamSession(
       questions: selectQuestions(system, [route.topicId], true),
       label: topic?.title ?? route.topicId,
       showTopicPill: false,
+      instantFeedback: true,
       answers: [],
       isFinished: false,
     };
@@ -59,16 +61,19 @@ function createExamSession(
       ),
       label: ALL_QUESTIONS_LABEL,
       showTopicPill: true,
+      instantFeedback: false,
       answers: [],
       isFinished: false,
     };
   }
+  const tier = route.tier ?? 'basic';
   return {
     runId,
     system,
-    questions: selectFullExamQuestions(system),
-    label: FULL_EXAM_LABEL,
+    questions: selectTierExamQuestions(system, tier),
+    label: EXAM_TIER_LABELS[tier],
     showTopicPill: true,
+    instantFeedback: false,
     answers: [],
     isFinished: false,
   };
@@ -267,11 +272,12 @@ export function App() {
         {route.view === 'game' && currentSystem && (
           <GameScreen
             system={currentSystem}
-            onStartFullExam={() =>
+            onStartTierExam={(tier) =>
               navigateTo({
                 view: 'exam',
                 systemId: currentSystem.id,
-                mode: 'full',
+                mode: 'tier',
+                tier,
               })
             }
             onStartAllQuestions={() =>
@@ -298,6 +304,7 @@ export function App() {
             system={examSession.system}
             questions={examSession.questions}
             showTopicPill={examSession.showTopicPill}
+            instantFeedback={examSession.instantFeedback}
             onComplete={handleCompleteQuiz}
             onEmptyBack={() =>
               navigateTo({ view: 'game', systemId: examSession.system.id })

@@ -39,22 +39,22 @@ npm run build
 Весь контент лежит в обычных JSON-файлах внутри `src/data/systems/` — менять код интерфейса для этого не нужно.
 
 ### Добавить вопросы в Dungeon World
-1. Откройте `src/data/systems/dungeon-world.json`.
+1. Откройте `src/data/systems/dungeon-world.json` (правила качества и градации сложности описаны в `METHODOLOGY.md`).
 2. Добавьте новый объект в массив `"questions"`:
    - `"id"` — уникальный строковый идентификатор (например, `"dw-49"`).
    - `"topicId"` — один из ID разделов из массива `"topics"` (`"basics"`, `"combat"`, `"exploration"`, `"gear_magic"`, `"camp_survival"`, `"progress"`).
-   - `"difficulty"` — `"basic"` или `"intermediate"`.
+   - `"difficulty"` — `"basic"`, `"intermediate"` или `"advanced"`.
    - `"scenario"` — короткая игровая ситуация за столом.
    - `"question"` — сам вопрос.
    - `"options"` — массив ровно из 4 вариантов ответа.
    - `"correctIndex"` — индекс правильного ответа (от `0` до `3`).
-   - `"explanation"` — короткое понятное пояснение, которое игрок увидит сразу после ответа.
+   - `"explanation"` — короткое понятное пояснение, которое игрок увидит при разборе.
    - `"ruleRef"` — ссылка на раздел правил.
 3. Проверьте файл командой `npm run validate-data`.
 
 ### Добавить новую систему (например, Pathfinder, Ктулху, Blades in the Dark)
 1. Скопируйте `src/data/systems/dungeon-world.json` в новый файл, например `src/data/systems/blades-in-the-dark.json`.
-2. Заполните поля `id`, `name`, `tagline`, `edition`, `diceNotation`, `licenseNotice`, `topics` (у каждой темы обязательны `id`, `title`, `description`), `verdicts` (обязателен базовый порог `minPercent: 0` и поля `stamp`, `title`, `subtitle`, `tone`) и `questions`.
+2. Заполните поля `id`, `name`, `tagline`, `edition`, `diceNotation`, `licenseNotice`, `topics` (у каждой темы обязательны `id`, `title`, `description`, `tier`: `"basic" | "intermediate" | "advanced"`), `verdicts` (обязателен базовый порог `minPercent: 0` и поля `stamp`, `title`, `subtitle`, `tone`) и `questions`.
 3. При необходимости укажите необязательные поля: `coverImage` (обложку храните в `public/covers/<id>.png` и указывайте как `./covers/<id>.png`), `fullExamPerTopic` (сколько вопросов брать из каждого раздела в режим «Экзамен на допуск`), `rulesUrl` и `rulesLinkLabel`.
 4. Импортируйте новый JSON и добавьте его в массив `GAME_SYSTEMS` в файле `src/data/systems/index.ts`.
 5. Прогоните `npm run validate-data && npm run build`.
