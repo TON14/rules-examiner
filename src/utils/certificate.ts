@@ -254,12 +254,12 @@ export async function renderPermitCanvas(
   // Header band text
   ctx.fillStyle = '#1d1a16';
   const headerFontSize = headerTitle.length > 34 ? 24 : 30;
-  ctx.font = `700 ${headerFontSize}px "Playfair Display", Georgia, serif`;
+  ctx.font = `700 ${headerFontSize}px "Noto Sans", system-ui, -apple-system, sans-serif`;
   ctx.fillText(fitTextWithEllipsis(ctx, headerTitle, 680), 68, 80);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#5f5549';
-  ctx.font = '500 17px "JetBrains Mono", monospace';
+  ctx.font = '500 17px "Noto Sans", system-ui, -apple-system, sans-serif';
   if (trimmedTable) {
     ctx.fillText(dateText, width - 68, 66, 360);
     ctx.fillText(
@@ -276,9 +276,9 @@ export async function renderPermitCanvas(
   if (hasPlayer) {
     ctx.fillStyle = '#1d1a16';
     const playerText = trimmedPlayer.slice(0, 42);
-    let playerFontSize = 40;
+    let playerFontSize = 38;
     while (playerFontSize > 24) {
-      ctx.font = `700 ${playerFontSize}px "Playfair Display", Georgia, serif`;
+      ctx.font = `700 ${playerFontSize}px "Noto Sans", system-ui, -apple-system, sans-serif`;
       if (ctx.measureText(playerText).width <= 680) {
         break;
       }
@@ -299,7 +299,7 @@ export async function renderPermitCanvas(
   const verdictY = hasPlayer ? 332 : 248;
 
   ctx.fillStyle = tonePalette.main;
-  ctx.font = '700 54px "JetBrains Mono", monospace';
+  ctx.font = '800 54px "Noto Sans", system-ui, -apple-system, sans-serif';
   ctx.fillText(
     `${evaluation.correctCount}/${evaluation.totalCount} (${evaluation.percent}%)`,
     68,
@@ -308,7 +308,7 @@ export async function renderPermitCanvas(
   );
 
   ctx.fillStyle = '#1d1a16';
-  ctx.font = '700 26px "Playfair Display", Georgia, serif';
+  ctx.font = '700 26px "Noto Sans", system-ui, -apple-system, sans-serif';
   ctx.fillText(fitTextWithEllipsis(ctx, evaluation.verdict.title, 680), 68, verdictY);
 
   // Two-column topic breakdown bars
@@ -326,7 +326,7 @@ export async function renderPermitCanvas(
       const topicPalette = TONE_COLORS[topic.tone];
 
       ctx.fillStyle = '#1d1a16';
-      ctx.font = '600 16px "Inter", sans-serif';
+      ctx.font = '600 16px "Noto Sans", system-ui, -apple-system, sans-serif';
       ctx.fillText(
         fitTextWithEllipsis(ctx, topic.title, barWidth - 58),
         x,
@@ -335,7 +335,7 @@ export async function renderPermitCanvas(
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#5f5549';
-      ctx.font = '700 15px "JetBrains Mono", monospace';
+      ctx.font = '700 15px "Noto Sans", system-ui, -apple-system, sans-serif';
       ctx.fillText(`${topic.correct}/${topic.total}`, x + barWidth, y, 52);
       ctx.textAlign = 'left';
 
@@ -421,7 +421,7 @@ export async function renderPermitCanvas(
   ctx.fillStyle = tonePalette.main;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 25px "JetBrains Mono", monospace';
+  ctx.font = '800 23px "Noto Sans", system-ui, -apple-system, sans-serif';
   ctx.fillText(
     fitTextWithEllipsis(ctx, evaluation.verdict.stamp, stampWidth - 32),
     0,
